@@ -1,0 +1,9 @@
+<!-- Add to /var/ossec/etc/ossec.conf on the Wazuh manager (or the agent that holds the log) -->
+<localfile>
+  <log_format>json</log_format>
+  <location>/var/log/signin-lab/signin.json</location>
+</localfile>
+<ruleset>
+  <list>etc/lists/allowed_countries</list>
+</ruleset>
+<!-- Copy lab/lists/allowed_countries to /var/ossec/etc/lists/, then restart wazuh-manager. -->

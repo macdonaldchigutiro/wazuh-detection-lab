@@ -1,0 +1,838 @@
+{
+ "versions": {
+  "v1": {
+   "cases": [
+    {
+     "id": "C00",
+     "name": "Normal working day",
+     "malicious": false,
+     "tactic": "Baseline",
+     "tech": [],
+     "desc": "Routine successful sign-ins from known networks. Nothing should alert.",
+     "expected": [],
+     "must_not": [
+      100102,
+      100103,
+      100104,
+      100105,
+      100106,
+      100107
+     ],
+     "fired": [],
+     "missing": [],
+     "violations": [],
+     "pass": true,
+     "ttd": null,
+     "events": [
+      1344,
+      2013,
+      2048,
+      2313,
+      2433,
+      2742,
+      2876,
+      3928,
+      5003,
+      5465,
+      7095,
+      7304,
+      7375,
+      7946,
+      9385,
+      9495,
+      9549,
+      11908,
+      12042,
+      12262,
+      13762,
+      15316,
+      15595,
+      16082,
+      16283,
+      16326,
+      17777,
+      18008,
+      18116,
+      18300,
+      18418,
+      18767,
+      18970,
+      19062,
+      19117,
+      19536,
+      21265,
+      21389,
+      22843,
+      22964,
+      23962,
+      25113,
+      25528,
+      26090,
+      27154
+     ],
+     "alerts": []
+    },
+    {
+     "id": "C01",
+     "name": "Typo then success",
+     "malicious": false,
+     "tactic": "Baseline",
+     "tech": [],
+     "desc": "Three failed attempts then success. Below the brute-force threshold of six.",
+     "expected": [],
+     "must_not": [
+      100102,
+      100103,
+      100104
+     ],
+     "fired": [],
+     "missing": [],
+     "violations": [],
+     "pass": true,
+     "ttd": null,
+     "events": [
+      1739,
+      1745,
+      1751,
+      1761,
+      12370,
+      12376,
+      12382,
+      12392,
+      22910,
+      22916,
+      22922,
+      22932
+     ],
+     "alerts": []
+    },
+    {
+     "id": "C02",
+     "name": "Travel to Ireland",
+     "malicious": false,
+     "tactic": "Baseline",
+     "tech": [],
+     "desc": "A legitimate sign-in from Dublin. Ireland is in the allowed-country list.",
+     "expected": [],
+     "must_not": [
+      100105
+     ],
+     "fired": [],
+     "missing": [],
+     "violations": [],
+     "pass": true,
+     "ttd": null,
+     "events": [
+      18120
+     ],
+     "alerts": []
+    },
+    {
+     "id": "C03",
+     "name": "Brute force, then login",
+     "malicious": true,
+     "tactic": "Credential Access",
+     "tech": [
+      "T1110.001",
+      "T1078"
+     ],
+     "desc": "Twelve guesses against one account in 88 s from one address, then a success.",
+     "expected": [
+      100102,
+      100104
+     ],
+     "must_not": [],
+     "fired": [
+      100102,
+      100104,
+      100105
+     ],
+     "missing": [],
+     "violations": [],
+     "pass": true,
+     "ttd": 40,
+     "events": [
+      7200,
+      7208,
+      7216,
+      7224,
+      7232,
+      7240,
+      7248,
+      7256,
+      7264,
+      7272,
+      7280,
+      7288,
+      7300
+     ],
+     "alerts": [
+      {
+       "rule": 100102,
+       "level": 10,
+       "desc": "Brute force: repeated failures for j.okafor from 203.0.113.50",
+       "mitre": [
+        "T1110.001"
+       ],
+       "event_id": "E00064",
+       "t": 7240,
+       "user": "j.okafor",
+       "ip": "203.0.113.50"
+      },
+      {
+       "rule": 100104,
+       "level": 12,
+       "desc": "Successful sign-in for j.okafor after brute force from 203.0.113.50",
+       "mitre": [
+        "T1110.001",
+        "T1078"
+       ],
+       "event_id": "E00071",
+       "t": 7300,
+       "user": "j.okafor",
+       "ip": "203.0.113.50"
+      },
+      {
+       "rule": 100105,
+       "level": 8,
+       "desc": "Successful sign-in for j.okafor from non-baseline country RU",
+       "mitre": [
+        "T1078"
+       ],
+       "event_id": "E00071",
+       "t": 7300,
+       "user": "j.okafor",
+       "ip": "203.0.113.50"
+      }
+     ]
+    },
+    {
+     "id": "C04",
+     "name": "Fast password spray",
+     "malicious": true,
+     "tactic": "Credential Access",
+     "tech": [
+      "T1110.003"
+     ],
+     "desc": "One attempt each against eight accounts in under four minutes.",
+     "expected": [
+      100103
+     ],
+     "must_not": [],
+     "fired": [
+      100103
+     ],
+     "missing": [],
+     "violations": [],
+     "pass": true,
+     "ttd": 120,
+     "events": [
+      14400,
+      14430,
+      14460,
+      14490,
+      14520,
+      14550,
+      14580,
+      14610
+     ],
+     "alerts": [
+      {
+       "rule": 100103,
+       "level": 10,
+       "desc": "Password spray: failures across many users from 198.51.100.23",
+       "mitre": [
+        "T1110.003"
+       ],
+       "event_id": "E00076",
+       "t": 14520,
+       "user": "t.nkosi",
+       "ip": "198.51.100.23"
+      }
+     ]
+    },
+    {
+     "id": "C05",
+     "name": "Low-and-slow spray",
+     "malicious": true,
+     "tactic": "Credential Access",
+     "tech": [
+      "T1110.003"
+     ],
+     "desc": "One attempt every six minutes against seven accounts, built to stay under a short window.",
+     "expected": [
+      100103
+     ],
+     "must_not": [],
+     "fired": [],
+     "missing": [
+      100103
+     ],
+     "violations": [],
+     "pass": false,
+     "ttd": null,
+     "events": [
+      18000,
+      18360,
+      18720,
+      19080,
+      19440,
+      19800,
+      20160
+     ],
+     "alerts": []
+    },
+    {
+     "id": "C06",
+     "name": "Sign-in from new country",
+     "malicious": true,
+     "tactic": "Initial Access",
+     "tech": [
+      "T1078"
+     ],
+     "desc": "A valid password used from Lagos, which is outside the account's baseline.",
+     "expected": [
+      100105
+     ],
+     "must_not": [],
+     "fired": [
+      100105
+     ],
+     "missing": [],
+     "violations": [],
+     "pass": true,
+     "ttd": 0,
+     "events": [
+      21600
+     ],
+     "alerts": [
+      {
+       "rule": 100105,
+       "level": 8,
+       "desc": "Successful sign-in for a.bello from non-baseline country NG",
+       "mitre": [
+        "T1078"
+       ],
+       "event_id": "E00087",
+       "t": 21600,
+       "user": "a.bello",
+       "ip": "203.0.113.99"
+      }
+     ]
+    },
+    {
+     "id": "C07",
+     "name": "MFA fatigue",
+     "malicious": true,
+     "tactic": "Credential Access",
+     "tech": [
+      "T1621"
+     ],
+     "desc": "Seven denied push prompts in six minutes, then the user approves one.",
+     "expected": [
+      100106,
+      100107
+     ],
+     "must_not": [],
+     "fired": [
+      100106,
+      100107
+     ],
+     "missing": [],
+     "violations": [],
+     "pass": true,
+     "ttd": 200,
+     "events": [
+      23400,
+      23450,
+      23500,
+      23550,
+      23600,
+      23650,
+      23700,
+      23770
+     ],
+     "alerts": [
+      {
+       "rule": 100106,
+       "level": 10,
+       "desc": "MFA fatigue: push flood against m.chikwanha",
+       "mitre": [
+        "T1621"
+       ],
+       "event_id": "E00092",
+       "t": 23600,
+       "user": "m.chikwanha",
+       "ip": "203.0.113.77"
+      },
+      {
+       "rule": 100107,
+       "level": 13,
+       "desc": "MFA approved after push flood for m.chikwanha",
+       "mitre": [
+        "T1621",
+        "T1078"
+       ],
+       "event_id": "E00095",
+       "t": 23770,
+       "user": "m.chikwanha",
+       "ip": "203.0.113.77"
+      }
+     ]
+    }
+   ],
+   "metrics": {
+    "passed": 7,
+    "total": 8,
+    "detected": 4,
+    "malicious": 5,
+    "false_positives": 0,
+    "mttd": 90
+   },
+   "label": "v1 baseline",
+   "spray_window": 300
+  },
+  "v2": {
+   "cases": [
+    {
+     "id": "C00",
+     "name": "Normal working day",
+     "malicious": false,
+     "tactic": "Baseline",
+     "tech": [],
+     "desc": "Routine successful sign-ins from known networks. Nothing should alert.",
+     "expected": [],
+     "must_not": [
+      100102,
+      100103,
+      100104,
+      100105,
+      100106,
+      100107
+     ],
+     "fired": [],
+     "missing": [],
+     "violations": [],
+     "pass": true,
+     "ttd": null,
+     "events": [
+      1344,
+      2013,
+      2048,
+      2313,
+      2433,
+      2742,
+      2876,
+      3928,
+      5003,
+      5465,
+      7095,
+      7304,
+      7375,
+      7946,
+      9385,
+      9495,
+      9549,
+      11908,
+      12042,
+      12262,
+      13762,
+      15316,
+      15595,
+      16082,
+      16283,
+      16326,
+      17777,
+      18008,
+      18116,
+      18300,
+      18418,
+      18767,
+      18970,
+      19062,
+      19117,
+      19536,
+      21265,
+      21389,
+      22843,
+      22964,
+      23962,
+      25113,
+      25528,
+      26090,
+      27154
+     ],
+     "alerts": []
+    },
+    {
+     "id": "C01",
+     "name": "Typo then success",
+     "malicious": false,
+     "tactic": "Baseline",
+     "tech": [],
+     "desc": "Three failed attempts then success. Below the brute-force threshold of six.",
+     "expected": [],
+     "must_not": [
+      100102,
+      100103,
+      100104
+     ],
+     "fired": [],
+     "missing": [],
+     "violations": [],
+     "pass": true,
+     "ttd": null,
+     "events": [
+      1739,
+      1745,
+      1751,
+      1761,
+      12370,
+      12376,
+      12382,
+      12392,
+      22910,
+      22916,
+      22922,
+      22932
+     ],
+     "alerts": []
+    },
+    {
+     "id": "C02",
+     "name": "Travel to Ireland",
+     "malicious": false,
+     "tactic": "Baseline",
+     "tech": [],
+     "desc": "A legitimate sign-in from Dublin. Ireland is in the allowed-country list.",
+     "expected": [],
+     "must_not": [
+      100105
+     ],
+     "fired": [],
+     "missing": [],
+     "violations": [],
+     "pass": true,
+     "ttd": null,
+     "events": [
+      18120
+     ],
+     "alerts": []
+    },
+    {
+     "id": "C03",
+     "name": "Brute force, then login",
+     "malicious": true,
+     "tactic": "Credential Access",
+     "tech": [
+      "T1110.001",
+      "T1078"
+     ],
+     "desc": "Twelve guesses against one account in 88 s from one address, then a success.",
+     "expected": [
+      100102,
+      100104
+     ],
+     "must_not": [],
+     "fired": [
+      100102,
+      100104,
+      100105
+     ],
+     "missing": [],
+     "violations": [],
+     "pass": true,
+     "ttd": 40,
+     "events": [
+      7200,
+      7208,
+      7216,
+      7224,
+      7232,
+      7240,
+      7248,
+      7256,
+      7264,
+      7272,
+      7280,
+      7288,
+      7300
+     ],
+     "alerts": [
+      {
+       "rule": 100102,
+       "level": 10,
+       "desc": "Brute force: repeated failures for j.okafor from 203.0.113.50",
+       "mitre": [
+        "T1110.001"
+       ],
+       "event_id": "E00064",
+       "t": 7240,
+       "user": "j.okafor",
+       "ip": "203.0.113.50"
+      },
+      {
+       "rule": 100104,
+       "level": 12,
+       "desc": "Successful sign-in for j.okafor after brute force from 203.0.113.50",
+       "mitre": [
+        "T1110.001",
+        "T1078"
+       ],
+       "event_id": "E00071",
+       "t": 7300,
+       "user": "j.okafor",
+       "ip": "203.0.113.50"
+      },
+      {
+       "rule": 100105,
+       "level": 8,
+       "desc": "Successful sign-in for j.okafor from non-baseline country RU",
+       "mitre": [
+        "T1078"
+       ],
+       "event_id": "E00071",
+       "t": 7300,
+       "user": "j.okafor",
+       "ip": "203.0.113.50"
+      }
+     ]
+    },
+    {
+     "id": "C04",
+     "name": "Fast password spray",
+     "malicious": true,
+     "tactic": "Credential Access",
+     "tech": [
+      "T1110.003"
+     ],
+     "desc": "One attempt each against eight accounts in under four minutes.",
+     "expected": [
+      100103
+     ],
+     "must_not": [],
+     "fired": [
+      100103
+     ],
+     "missing": [],
+     "violations": [],
+     "pass": true,
+     "ttd": 120,
+     "events": [
+      14400,
+      14430,
+      14460,
+      14490,
+      14520,
+      14550,
+      14580,
+      14610
+     ],
+     "alerts": [
+      {
+       "rule": 100103,
+       "level": 10,
+       "desc": "Password spray: failures across many users from 198.51.100.23",
+       "mitre": [
+        "T1110.003"
+       ],
+       "event_id": "E00076",
+       "t": 14520,
+       "user": "t.nkosi",
+       "ip": "198.51.100.23"
+      }
+     ]
+    },
+    {
+     "id": "C05",
+     "name": "Low-and-slow spray",
+     "malicious": true,
+     "tactic": "Credential Access",
+     "tech": [
+      "T1110.003"
+     ],
+     "desc": "One attempt every six minutes against seven accounts, built to stay under a short window.",
+     "expected": [
+      100103
+     ],
+     "must_not": [],
+     "fired": [
+      100103
+     ],
+     "missing": [],
+     "violations": [],
+     "pass": true,
+     "ttd": 1440,
+     "events": [
+      18000,
+      18360,
+      18720,
+      19080,
+      19440,
+      19800,
+      20160
+     ],
+     "alerts": [
+      {
+       "rule": 100103,
+       "level": 10,
+       "desc": "Password spray: failures across many users from 198.51.100.77",
+       "mitre": [
+        "T1110.003"
+       ],
+       "event_id": "E00084",
+       "t": 19440,
+       "user": "p.ncube",
+       "ip": "198.51.100.77"
+      }
+     ]
+    },
+    {
+     "id": "C06",
+     "name": "Sign-in from new country",
+     "malicious": true,
+     "tactic": "Initial Access",
+     "tech": [
+      "T1078"
+     ],
+     "desc": "A valid password used from Lagos, which is outside the account's baseline.",
+     "expected": [
+      100105
+     ],
+     "must_not": [],
+     "fired": [
+      100105
+     ],
+     "missing": [],
+     "violations": [],
+     "pass": true,
+     "ttd": 0,
+     "events": [
+      21600
+     ],
+     "alerts": [
+      {
+       "rule": 100105,
+       "level": 8,
+       "desc": "Successful sign-in for a.bello from non-baseline country NG",
+       "mitre": [
+        "T1078"
+       ],
+       "event_id": "E00087",
+       "t": 21600,
+       "user": "a.bello",
+       "ip": "203.0.113.99"
+      }
+     ]
+    },
+    {
+     "id": "C07",
+     "name": "MFA fatigue",
+     "malicious": true,
+     "tactic": "Credential Access",
+     "tech": [
+      "T1621"
+     ],
+     "desc": "Seven denied push prompts in six minutes, then the user approves one.",
+     "expected": [
+      100106,
+      100107
+     ],
+     "must_not": [],
+     "fired": [
+      100106,
+      100107
+     ],
+     "missing": [],
+     "violations": [],
+     "pass": true,
+     "ttd": 200,
+     "events": [
+      23400,
+      23450,
+      23500,
+      23550,
+      23600,
+      23650,
+      23700,
+      23770
+     ],
+     "alerts": [
+      {
+       "rule": 100106,
+       "level": 10,
+       "desc": "MFA fatigue: push flood against m.chikwanha",
+       "mitre": [
+        "T1621"
+       ],
+       "event_id": "E00092",
+       "t": 23600,
+       "user": "m.chikwanha",
+       "ip": "203.0.113.77"
+      },
+      {
+       "rule": 100107,
+       "level": 13,
+       "desc": "MFA approved after push flood for m.chikwanha",
+       "mitre": [
+        "T1621",
+        "T1078"
+       ],
+       "event_id": "E00095",
+       "t": 23770,
+       "user": "m.chikwanha",
+       "ip": "203.0.113.77"
+      }
+     ]
+    }
+   ],
+   "metrics": {
+    "passed": 8,
+    "total": 8,
+    "detected": 5,
+    "malicious": 5,
+    "false_positives": 0,
+    "mttd": 360
+   },
+   "label": "v2 tuned",
+   "spray_window": 1800
+  }
+ },
+ "story": [
+  [
+   "10:00:00",
+   "First failed sign-in for j.okafor from 203.0.113.50 (Moscow, python-requests)",
+   "in"
+  ],
+  [
+   "10:00:40",
+   "Rule 100102 (level 10): Brute force: repeated failures for j.okafor from 203.0.113.50",
+   "wa"
+  ],
+  [
+   "10:01:40",
+   "Final event of the case: the successful sign-in that completed the compromise",
+   "in"
+  ],
+  [
+   "10:01:40",
+   "Rule 100104 (level 12): Successful sign-in for j.okafor after brute force from 203.0.113.50",
+   "hi"
+  ],
+  [
+   "10:01:40",
+   "Rule 100105 (level 8): Successful sign-in for j.okafor from non-baseline country RU",
+   "wa"
+  ]
+ ],
+ "rules": {
+  "100101": "Failed sign-in",
+  "100102": "Brute force",
+  "100103": "Password spray",
+  "100104": "Success after brute force",
+  "100105": "New-country sign-in",
+  "100106": "MFA push flood",
+  "100107": "MFA approved after flood"
+ },
+ "total_events": 95
+}

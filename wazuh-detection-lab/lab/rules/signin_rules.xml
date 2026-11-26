@@ -1,0 +1,82 @@
+<!-- Wazuh custom rules: sign-in detection lab. Install as /var/ossec/etc/rules/signin_rules.xml
+     Rule IDs 100100-100108 sit in the custom range (100000-120000).
+     Tuning change v1 -> v2: rule 100103 timeframe 300 -> 1800 (see docs/incident-report.md). -->
+<group name="signin_lab,authentication,">
+
+  <rule id="100100" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="event.dataset">^lab.signin$</field>
+    <description>Lab sign-in event (base rule)</description>
+  </rule>
+
+  <rule id="100101" level="3">
+    <if_sid>100100</if_sid>
+    <field name="event.action">^signin$</field>
+    <field name="event.outcome">^failure$</field>
+    <description>Sign-in failed for $(user.name) from $(source.ip)</description>
+    <group>authentication_failed,</group>
+  </rule>
+
+  <!-- T1110.001 Password Guessing: 6 failures, same user and source, 120 s -->
+  <rule id="100102" level="10" frequency="6" timeframe="120" ignore="120">
+    <if_matched_sid>100101</if_matched_sid>
+    <same_field>source.ip</same_field>
+    <same_field>user.name</same_field>
+    <description>Brute force: repeated failures for $(user.name) from $(source.ip)</description>
+    <mitre><id>T1110.001</id></mitre>
+  </rule>
+
+  <!-- T1110.003 Password Spraying: 5 different users, same source.
+       v1 timeframe was 300 and missed the low-and-slow case. v2 uses 1800. -->
+  <rule id="100103" level="10" frequency="5" timeframe="1800" ignore="1800">
+    <if_matched_sid>100101</if_matched_sid>
+    <same_field>source.ip</same_field>
+    <different_field>user.name</different_field>
+    <description>Password spray: failures across many users from $(source.ip)</description>
+    <mitre><id>T1110.003</id></mitre>
+  </rule>
+
+  <!-- T1078 Valid Accounts: success shortly after a brute-force alert, same source -->
+  <rule id="100104" level="12" frequency="2" timeframe="300">
+    <if_matched_sid>100102</if_matched_sid>
+    <same_field>source.ip</same_field>
+    <field name="event.action">^signin$</field>
+    <field name="event.outcome">^success$</field>
+    <description>Successful sign-in for $(user.name) after brute force from $(source.ip)</description>
+    <mitre><id>T1110.001</id><id>T1078</id></mitre>
+  </rule>
+
+  <!-- T1078: success from a country outside the CDB baseline (etc/lists/allowed_countries) -->
+  <rule id="100105" level="8">
+    <if_sid>100100</if_sid>
+    <field name="event.action">^signin$</field>
+    <field name="event.outcome">^success$</field>
+    <list field="source.geo.country_iso_code" lookup="not_match_key">etc/lists/allowed_countries</list>
+    <description>Successful sign-in for $(user.name) from non-baseline country $(source.geo.country_iso_code)</description>
+    <mitre><id>T1078</id></mitre>
+  </rule>
+
+  <rule id="100108" level="3">
+    <if_sid>100100</if_sid>
+    <field name="event.action">^mfa_push$</field>
+    <field name="event.outcome">^denied$</field>
+    <description>MFA push denied for $(user.name)</description>
+  </rule>
+
+  <!-- T1621 MFA Request Generation: 5 denied pushes for one user in 600 s -->
+  <rule id="100106" level="10" frequency="5" timeframe="600" ignore="600">
+    <if_matched_sid>100108</if_matched_sid>
+    <same_field>user.name</same_field>
+    <description>MFA fatigue: push flood against $(user.name)</description>
+    <mitre><id>T1621</id></mitre>
+  </rule>
+
+  <rule id="100107" level="13" frequency="2" timeframe="600">
+    <if_matched_sid>100106</if_matched_sid>
+    <same_field>user.name</same_field>
+    <field name="event.action">^mfa_push$</field>
+    <field name="event.outcome">^approved$</field>
+    <description>MFA approved after push flood for $(user.name)</description>
+    <mitre><id>T1621</id><id>T1078</id></mitre>
+  </rule>
+</group>
