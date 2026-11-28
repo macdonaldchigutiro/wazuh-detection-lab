@@ -63,12 +63,63 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 .info-wrap summary::-webkit-details-marker{display:none}
 @media(max-width:800px){.story li{grid-template-columns:90px minmax(0,1fr);gap:12px}.controls select{min-width:130px}}
 @media(max-width:530px){.story li{grid-template-columns:1fr;gap:5px;padding-left:20px}.story .t{font-size:12px}.info-panel{right:-45px}.card h2{font-size:19px}}
+
+/* SOC investigation workflow */
+.sidebar{transition:width .2s ease}
+.sidebar-toggle{margin:0 7px 19px;padding:9px 10px;display:flex;align-items:center;gap:9px;border:1px solid #4a6786;border-radius:10px;background:#172f4e;color:#e4effa;font-size:12px;font-weight:750}
+.sidebar-toggle:hover{background:#214369;border-color:#8ca9c8}
+.shell.collapsed .sidebar{width:76px;padding-left:9px;padding-right:9px}
+.shell.collapsed .brand{padding:0 0 25px;justify-content:center}
+.shell.collapsed .brand>div,.shell.collapsed .nav button span,.shell.collapsed .side-bottom,.shell.collapsed .sidebar-toggle span{display:none}
+.shell.collapsed .nav button{justify-content:center;padding:13px 5px}
+.shell.collapsed .nav i{font-size:22px}
+.shell.collapsed .sidebar-toggle{justify-content:center;margin:0 2px 19px}
+.analyst-summary{background:#f1f7ff;border:1.5px solid #c1d7ef;border-left:4px solid #22618f;border-radius:11px;padding:14px 16px;margin-top:17px}
+.analyst-summary strong{font-size:14px;color:#123f6d}
+.analyst-summary p{font-size:13px;color:#324d6b;line-height:1.65;margin:7px 0 11px}
+.jump-evidence{border:1.5px solid #22548b;border-radius:9px;padding:8px 13px;color:#fff;background:#143e6b;font-weight:750;font-size:12px}
+.jump-evidence:hover{background:#205d91}
+.alert-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}
+.alert-controls select,.evidence-head select{border:1.5px solid #adc4df;border-radius:9px;background:#fff;padding:9px 12px;color:#183857;font-size:12px;font-weight:700;min-height:39px}
+.alert-controls label{display:flex;align-items:center;gap:6px;color:#284969;font-size:12px;font-weight:650}
+.alert-controls input{accent-color:#136c77;width:16px;height:16px}
+#evidence-section{scroll-margin-top:18px}
+.evidence-head{display:flex;align-items:start;justify-content:space-between;gap:15px;margin-bottom:14px}
+.evidence-head h2{display:flex;align-items:center;gap:10px}
+.evidence-badge{font-size:10px;background:#fff1d4;color:#865713;border:1px solid #edcd91;border-radius:6px;padding:3px 7px;letter-spacing:.09em}
+.evidence-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px}
+.evidence-list{max-height:455px;overflow-y:auto;border:1px solid #d3dfed;border-radius:13px;background:#fff}
+.event-row{width:100%;display:grid;grid-template-columns:80px minmax(0,1fr) 37px;gap:12px;text-align:left;align-items:center;border:0;border-bottom:1px solid #e5ecf5;padding:12px 14px;background:#fff;color:#19334f}
+.event-row:hover{background:#f4f8fd}
+.event-row.selected{background:#eaf3ff;box-shadow:inset 4px 0 #3174c6}
+.event-row.risk .event-primary b{color:#b92b43}.event-row.alert .event-primary b{color:#91600d}
+.event-clock{font-size:12px;font-weight:800;color:#265785;white-space:nowrap}
+.event-primary b{display:block;font-size:13px}.event-primary small{display:block;font-size:11px;color:#697b92;overflow-wrap:anywhere}
+.event-rule{font-size:12px;font-weight:800;color:#ac3450}
+.evidence-detail{background:#f8fbff;border:1px solid #d1dfef;border-radius:13px;padding:17px;min-width:0}
+.evidence-title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.evidence-title h3{font-size:17px;margin:0}
+.alert-pill{background:#fff0cf;color:#86550a;border:1px solid #eaca8b}
+.evidence-fields{display:grid;grid-template-columns:120px minmax(0,1fr);gap:9px 14px;font-size:12px;margin:20px 0}
+.evidence-fields dt{font-weight:750;color:#5a7090}
+.evidence-fields dd{margin:0;color:#163a61;overflow-wrap:anywhere}
+.evidence-fields .tag{margin:0 4px 4px 0;padding:3px 7px}
+.danger-text{color:#b82e43!important}
+.risk-message{padding:11px 12px;border-radius:9px;background:#fff0f1;color:#963040;font-size:12px;font-weight:700;line-height:1.5}
+.raw-event{margin-top:13px;font-size:12px;color:#264d77}
+.raw-event summary{cursor:pointer;font-weight:750}
+.raw-event pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#122841;color:#d7ebff;padding:13px;border-radius:10px;font-size:11px;max-height:270px;overflow:auto}
+.lane .tick,.lane .dia{cursor:crosshair}
+.lane .tick:hover{fill:#2453b5}
+@media(max-width:980px){.evidence-grid{grid-template-columns:1fr}.evidence-list{max-height:320px}}
+@media(max-width:800px){.sidebar-toggle{padding:9px 5px;justify-content:center}.sidebar-toggle span{display:none}.shell.collapsed .sidebar{width:66px}}
+@media(max-width:560px){.evidence-head{flex-wrap:wrap}.evidence-fields{grid-template-columns:95px 1fr}.event-row{grid-template-columns:70px minmax(0,1fr) 27px;gap:6px}}
 </style>
 </head>
 <body>
 <div class="shell">
 <aside class="sidebar">
- <div class="brand"><span class="brand-mark">⬡</span><div>Wazuh<small>SOC LAB</small></div></div>
+ <div class="brand"><span class="brand-mark">⬡</span><div>Wazuh<small>SOC LAB</small></div></div><button id="sidebarToggle" class="sidebar-toggle" type="button" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse or expand navigation">◀ <span>Collapse menu</span></button>
  <nav class="nav" aria-label="Main navigation">
   <button data-view="overview"><i>⌂</i><span>Overview</span></button>
   <button class="active" data-view="detections"><i>◎</i><span>Detections</span></button>
@@ -90,7 +141,8 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
    <div class="timeline-scroll" id="lanes"></div>
    <div class="legend"><span><b class="event">┃</b> Log event</span><span><b class="blue">◆</b> Alert</span><span><b class="green">✓</b> Passed</span><span><b class="amber">◆</b> Medium</span><span><b class="red">◆</b> High / Critical</span></div>
   </section>
-  <div class="investigation-grid"><section class="card" id="detail" aria-live="polite"></section><section class="card"><h2>Alerts</h2><p class="sub">Level 7+ alerts from the selected version. Select one to investigate.</p><ul class="feed" id="feed"></ul></section></div>
+  <div class="investigation-grid"><section class="card" id="detail" aria-live="polite"></section><section class="card"><h2>Alerts</h2><p class="sub">Level 7+ alerts from the selected version. Select one to investigate.</p><div class="alert-controls"><select id="alertFilter" aria-label="Filter alert severity"><option value="all">All alert severities</option><option value="high">High / Critical</option><option value="medium">Medium</option><option value="info">Informational</option></select><label><input type="checkbox" id="selectedOnly"> Selected case only</label></div><ul class="feed" id="feed"></ul></section></div>
+ <section class="card" id="evidence-section"><div class="evidence-head"><div><h2>Event evidence <span class="evidence-badge">SYNTHETIC</span></h2><p class="sub">Inspect the underlying login events for the selected case. Select an event to view its raw fields.</p></div><select id="eventFilter" aria-label="Filter evidence events"><option value="all">All events</option><option value="alert">Alert-triggering events</option><option value="failure">Failed logins</option><option value="success">Successful logins</option><option value="mfa_push">MFA prompts</option></select></div><div class="evidence-grid"><div class="evidence-list" id="eventList" aria-label="Synthetic event list"></div><div class="evidence-detail" id="eventDetail" aria-live="polite"></div></div></section>
  </div>
  <section class="card" id="frameworks-section"><h2>Frameworks and detection method</h2><p class="sub">How the simulation maps to security frameworks and Wazuh configuration.</p><div class="steps" id="steps"></div><div class="tech" id="att"></div></section>
  <section class="card" id="incident-section"><h2>Incident report: brute force against j.okafor</h2><p class="sub">Case C03; synthetic events. Full narrative in docs/incident-report.md.</p><ul class="story" id="story"></ul></section>
@@ -101,31 +153,93 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 const D=/*__DATA__*/null;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));
-const SPAN=28800;let ver='v2',sel='C03',caseQuery='',caseFilter='all',severityFilter='all';
+function saved(k, fallback){try{return localStorage.getItem('wazuh-soc-'+k)||fallback}catch{return fallback}}
+function remember(k,v){try{localStorage.setItem('wazuh-soc-'+k,v)}catch{}}
+const SPAN=28800;let ver=saved('version','v2'),sel=saved('case','C03'),caseQuery='',caseFilter='all',severityFilter='all',selectedEventId=null;
+if(!D.versions[ver])ver='v2';
+if(!D.versions[ver].cases.some(c=>c.id===sel))sel='C03';
+const records=Array.isArray(D.event_records)?D.event_records:[];
+const timeOf=e=>e['@timestamp']||'';
+const caseRecords=id=>records.filter(e=>e.case===id).sort((a,b)=>timeOf(a).localeCompare(timeOf(b)));
+const allAlerts=()=>V().cases.flatMap(c=>c.alerts.map(a=>({...a,case:c.id})));
+const alertFor=id=>allAlerts().filter(a=>a.event_id===id);
+const eventLabel=e=>e.event.action==='mfa_push'?'MFA '+e.event.outcome:'Sign-in '+e.event.outcome;
+const timeLabel=e=>timeOf(e).slice(11,19)+' UTC';
+
 const V=()=>D.versions[ver];
 const hm=t=>{const s=28800+Math.round(t);return String(Math.floor(s/3600)).padStart(2,'0')+':'+String(Math.floor(s%3600/60)).padStart(2,'0')};
 const dur=s=>s==null?'—':s<120?s+' s':Math.round(s/60)+' min';
 const lv=l=>l>=12?'hi':l>=10?'wa':'in';
-function seg(){ $('#seg').innerHTML=Object.keys(D.versions).map(k=>`<button type="button" data-version="${k}" aria-pressed="${ver===k}">${k==='v1'?'v1 baseline':'✓ v2 tuned'}</button>`).join(''); $('#seg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ver=b.dataset.version;let first=V().cases.find(c=>!c.pass);if(first)sel=first.id;render()}) }
+function seg(){ $('#seg').innerHTML=Object.keys(D.versions).map(k=>`<button type="button" data-version="${k}" aria-pressed="${ver===k}">${k==='v1'?'v1 baseline':'✓ v2 tuned'}</button>`).join(''); $('#seg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ver=b.dataset.version;remember('version',ver);if(!V().cases.some(c=>c.id===sel))sel='C03';selectedEventId=null;render()}) }
 function kpis(){let m=V().metrics;let cards=[[`${m.passed}/${m.total}`,'cases passed','✓',m.passed===m.total],[`${m.detected}/${m.malicious}`,'attacks detected','◎',m.detected===m.malicious],[m.false_positives,'false positives','♢',m.false_positives===0],[dur(m.mttd),'mean time to detect','◷',false]];$('#kpis').innerHTML=cards.map(c=>`<div class="kpi ${c[3]?'good':''}"><div class="kpi-icon">${c[2]}</div><div><strong>${esc(c[0])}</strong><span>${c[1]}</span></div></div>`).join('')}
 function filtered(){return V().cases.filter(c=>{let q=caseQuery.toLowerCase();if(q&&!([c.id,c.name,c.tactic,c.desc,...c.tech,...c.fired.map(String)].join(' ').toLowerCase().includes(q)))return false;if(caseFilter==='malicious'&&!c.malicious)return false;if(caseFilter==='control'&&c.malicious)return false;if(caseFilter==='fail'&&c.pass)return false;let max=Math.max(0,...c.alerts.map(a=>a.level));if(severityFilter==='high'&&max<12)return false;if(severityFilter==='medium'&&(max<7||max>=12))return false;if(severityFilter==='none'&&max>=7)return false;return true})}
 function lanes(){let cs=filtered(),X0=305,W=900,H=60,top=49,vw=1230,vh=top+Math.max(cs.length,1)*H+22;let x=t=>X0+t/SPAN*W;let s=`<svg class="lane-svg" viewBox="0 0 ${vw} ${vh}" role="group" aria-label="Detection test-case timeline"><text class="lbl" x="12" y="24">Test case (lane)</text><text class="ax" x="755" y="13" text-anchor="middle">Lab time (UTC)</text>`;for(let h=0;h<=8;h+=2)s+=`<line class="gl" x1="${x(h*3600)}" x2="${x(h*3600)}" y1="37" y2="${vh-12}"/><text class="ax" x="${x(h*3600)}" y="34" text-anchor="middle">${String(8+h).padStart(2,'0')}:00</text>`;
 cs.forEach((c,i)=>{let y=top+i*H;s+=`<g class="lane ${c.malicious?'mal':''} ${c.id===sel?'sel':''}" data-id="${c.id}" role="button" tabindex="0" aria-label="${esc(c.id+' '+c.name+', '+(c.pass?'pass':'fail'))}"><rect class="bg" x="0" y="${y}" width="${vw-4}" height="${H-6}" rx="10"/><rect class="edge" x="0" y="${y+7}" width="4" height="${H-18}" rx="2"/><circle cx="22" cy="${y+27}" r="12" fill="${c.pass?'#d7f2e4':'#ffe3e8'}"/><text x="22" y="${y+32}" text-anchor="middle" font-size="15" font-weight="750" fill="${c.pass?'#0a8357':'#a73447'}">${c.pass?'✓':'×'}</text><text class="lbl" x="47" y="${y+25}">${esc(c.id+' '+c.name)}</text><text class="lbl2" x="47" y="${y+44}">${esc(c.malicious?c.tactic:'Control')}</text>`;c.events.forEach(t=>s+=`<rect class="tick" x="${x(t)-1}" y="${y+17}" width="2.5" height="20" rx="1"/>`);c.alerts.forEach(a=>{let cx=x(a.t),cy=y+27;s+=`<path class="dia ${lv(a.level)}" d="M${cx} ${cy-8}l8 8-8 8-8-8z" stroke="#fff" stroke-width="1.4"/>`});if(c.missing.length)s+=`<text fill="#c8374d" font-size="11" font-weight="700" x="${x(c.events[0])+11}" y="${y+47}">No expected alert</text>`;s+='</g>'});s+='</svg>';$('#lanes').innerHTML=cs.length?s:'<p class="view-note">No test cases match the filters. Try changing your search.</p>';$('#lanes').querySelectorAll('.lane').forEach(g=>{g.onclick=()=>pick(g.dataset.id);g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(g.dataset.id)}}})}
 function chips(list,fired,mode){return list.length?list.map(r=>`<span class="chip ${mode==='exp'?(fired.includes(r)?'hit':'miss'):''}" title="${esc(D.rules[r]||'')}">${mode==='exp'?(fired.includes(r)?'✓ ':'✕ '):''}${r} ${esc(D.rules[r]||'')}</span>`).join(''):'<span class="chip">None</span>'}
-function detail(){let c=V().cases.find(x=>x.id===sel)||V().cases[0];let max=Math.max(0,...c.alerts.map(a=>a.level));let sev=max>=12?'High':max>=10?'Medium':max>=7?'Informational':'None';let gap=c.missing.length?`<div class="gap"><b>Detection gap:</b> ${c.missing.join(', ')} did not fire. ${c.id==='C05'?`v1 uses a ${V().spray_window} s spray window, shorter than the attacker's six-minute spacing.`:''}</div>`:c.violations.length?`<div class="gap"><b>False positive:</b> ${c.violations.join(', ')}</div>`:'';$('#detail').innerHTML=`<div class="dh"><h2>${esc(c.id+' '+c.name)}</h2><span class="pill ${c.pass?'pass':'fail'}">${c.pass?'✓ Pass':'× Fail'}</span></div><p class="sub" style="margin-top:8px">${esc(c.desc)}</p><div class="detail-summary"><div><small>◷ Detection</small><b>${dur(c.ttd)}</b></div><div><small>▱ Events</small><b>${c.events.length}</b></div><div><small>♧ Alerts</small><b>${c.alerts.length}</b></div><div><small>♢ Severity</small><b class="severity">${sev}</b></div></div><div class="cols"><div><h3>Expected detections</h3><div class="chips">${chips(c.expected,c.fired,'exp')}</div></div><div><h3>Actual detections</h3><div class="chips">${chips(c.fired,c.fired,'actual')}</div></div></div>${gap}<div class="meta"><b>MITRE ATT&amp;CK</b><div>${c.tech.length?c.tech.map(t=>`<span class="tag">${esc(t)}</span>`).join(''):'<span class="tag">Benign control</span>'}</div>${c.must_not.length?`<p>Must not fire: ${esc(c.must_not.join(', '))}</p>`:''}</div>`}
-function feed(){let al=V().cases.flatMap(c=>c.alerts.map(a=>({...a,case:c.id}))).sort((a,b)=>b.t-a.t);$('#feed').innerHTML=al.length?al.map(a=>`<li tabindex="0" data-id="${a.case}" class="${a.case===sel?'sel':''}"><span class="t">${hm(a.t)}</span><span><span class="lev ${lv(a.level)}">L${a.level}</span> ${esc(D.rules[a.rule]||'Detection')}<small>${esc(a.user)} · ${esc(a.ip)} · ${a.case}</small></span></li>`).join(''):'<li>No alerts</li>';$('#feed').querySelectorAll('li[data-id]').forEach(el=>{el.onclick=()=>pick(el.dataset.id);el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(el.dataset.id)}}})}
+function detail(){let c=V().cases.find(x=>x.id===sel)||V().cases[0];let max=Math.max(0,...c.alerts.map(a=>a.level));let sev=max>=12?'High':max>=10?'Medium':max>=7?'Informational':'None';let gap=c.missing.length?`<div class="gap"><b>Detection gap:</b> ${c.missing.join(', ')} did not fire. ${c.id==='C05'?`v1 uses a ${V().spray_window} s spray window, shorter than the attacker's six-minute spacing.`:''}</div>`:c.violations.length?`<div class="gap"><b>False positive:</b> ${c.violations.join(', ')}</div>`:'';$('#detail').innerHTML=`<div class="dh"><h2>${esc(c.id+' '+c.name)}</h2><span class="pill ${c.pass?'pass':'fail'}">${c.pass?'✓ Pass':'× Fail'}</span></div><p class="sub" style="margin-top:8px">${esc(c.desc)}</p><div class="analyst-summary"><strong>◉ Analyst finding</strong><p>${analystFinding(c)}</p><button class="jump-evidence" type="button" id="investigateCase">Inspect case evidence ↗</button></div><div class="detail-summary"><div><small>◷ Detection</small><b>${dur(c.ttd)}</b></div><div><small>▱ Events</small><b>${c.events.length}</b></div><div><small>♧ Alerts</small><b>${c.alerts.length}</b></div><div><small>♢ Severity</small><b class="severity">${sev}</b></div></div><div class="cols"><div><h3>Expected detections</h3><div class="chips">${chips(c.expected,c.fired,'exp')}</div></div><div><h3>Actual detections</h3><div class="chips">${chips(c.fired,c.fired,'actual')}</div></div></div>${gap}<div class="meta"><b>MITRE ATT&amp;CK</b><div>${c.tech.length?c.tech.map(t=>`<span class="tag">${esc(t)}</span>`).join(''):'<span class="tag">Benign control</span>'}</div>${c.must_not.length?`<p>Must not fire: ${esc(c.must_not.join(', '))}</p>`:''}</div>`}
+function feed(){let al=allAlerts().sort((a,b)=>b.t-a.t);let f=$('#alertFilter').value;if(f==='high')al=al.filter(a=>a.level>=12);if(f==='medium')al=al.filter(a=>a.level>=10&&a.level<12);if(f==='info')al=al.filter(a=>a.level>=7&&a.level<10);if($('#selectedOnly').checked)al=al.filter(a=>a.case===sel);$('#feed').innerHTML=al.length?al.map(a=>`<li tabindex="0" data-event="${esc(a.event_id)}" data-id="${a.case}" class="${a.case===sel?'sel':''}"><span class="t">${hm(a.t)}</span><span><span class="lev ${lv(a.level)}">L${a.level}</span> ${esc(D.rules[a.rule]||'Detection')}<small>${esc(a.user)} · ${esc(a.ip)} · ${a.case}</small></span></li>`).join(''):'<li>No alerts</li>';$('#feed').querySelectorAll('li[data-id]').forEach(el=>{el.onclick=()=>pick(el.dataset.id,el.dataset.event);el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(el.dataset.id,el.dataset.event)}}})}
 function frameworks(){let st=[['1 · NIST CSF 2.0','Detect and Respond: DE.CM, DE.AE, RS.AN, RS.MI.'],['2 · MITRE ATT&CK','Credential attack techniques attached to test cases.'],['3 · Wazuh pipeline','JSON collection, decoding, rules, CDB allow list.'],['4 · Detection testing','Expected rules, prohibited rules and reproducible scoring.'],['5 · NIST SP 800-61','Investigation, containment, recovery and lessons.']];$('#steps').innerHTML=st.map(x=>`<div class="step"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');let t={};V().cases.forEach(c=>c.tech.forEach(z=>t[z]=(t[z]??true)&&c.pass));$('#att').innerHTML=Object.entries(t).map(([k,v])=>`<span class="pill ${v?'pass':'fail'}">${v?'✓':'×'} ${esc(k)}</span>`).join('')}
 function highlightEvent(text){
   return esc(text).replace(/(successful sign-in|brute force|repeated failures|failed sign-in|level 1[0-9]|rule 10010[0-9]|203\.0\.113\.[0-9]+)/gi,match=>{
-    const tone=/successful sign-in/i.test(match)?' success':/brute force|repeated failures|level 1[0-9]/i.test(match)?' danger':'';
+    const tone=/successful sign-in|brute force|repeated failures|level 1[0-9]/i.test(match)?' danger':'';
     return '<strong class="event-em'+tone+'">'+match+'</strong>';
   });
 }
 function story(){$('#story').innerHTML=D.story.map(s=>`<li><span class="nd ${esc(s[2])}"></span><span class="t">${esc(s[0])}</span><span>${highlightEvent(s[1])}</span></li>`).join('')}
-function pick(id){sel=id;render()}
-function render(){seg();kpis();lanes();detail();feed();frameworks()}
+
+function analystFinding(c){
+  if(c.id==='C03')return 'Simulated account compromise: repeated password failures were followed by a successful sign-in. Treat this success as a high-risk security event, not a healthy login.';
+  if(c.id==='C05')return c.pass?'Low-and-slow password spraying is detected by the tuned rule window. Review the time trade-off against benign traffic.':'Detection gap: the baseline spray rule misses attempts deliberately spaced six minutes apart.';
+  if(c.id==='C07')return 'Repeated MFA prompts followed by approval may indicate MFA fatigue. Validate the identity and review affected sessions.';
+  if(c.id==='C04')return 'Multiple accounts targeted from one source suggest password spraying. Correlate account attempts and investigate the source.';
+  if(c.id==='C06')return 'Successful authentication from outside the country baseline requires identity and session verification.';
+  return c.pass?'Control case passed without an unexpected high-severity alert.':'Control case needs review because an unexpected alert fired.';
+}
+function renderEvidence(){
+  const rows=caseRecords(sel);
+  const f=$('#eventFilter').value;
+  const visible=rows.filter(e=>{
+    const isAlert=alertFor(e.event.id).length>0;
+    if(f==='alert')return isAlert;
+    if(f==='failure')return e.event.action==='signin'&&e.event.outcome==='failure';
+    if(f==='success')return e.event.action==='signin'&&e.event.outcome==='success';
+    if(f==='mfa_push')return e.event.action==='mfa_push';
+    return true;
+  }).slice().reverse();
+  if(selectedEventId&&!visible.some(e=>e.event.id===selectedEventId))selectedEventId=null;
+  if(!selectedEventId&&visible.length)selectedEventId=visible[0].event.id;
+  $('#eventList').innerHTML=visible.length?visible.map(e=>{
+    const alert=alertFor(e.event.id);
+    const dangerous=e.event.outcome==='success'&&alert.some(a=>a.rule===100104||a.rule===100105);
+    const tone=dangerous?'risk':alert.length?'alert':e.event.outcome==='success'?'ok':'neutral';
+    return '<button type="button" class="event-row '+(e.event.id===selectedEventId?'selected ':'')+tone+'" data-event="'+esc(e.event.id)+'"><span class="event-clock">'+esc(timeLabel(e))+'</span><span class="event-primary"><b>'+esc(eventLabel(e))+'</b><small>'+esc(e.user.name)+' · '+esc(e.source.ip)+'</small></span><span class="event-rule">'+(alert.length?'L'+Math.max(...alert.map(a=>a.level)):'—')+'</span></button>';
+  }).join(''):'<p class="view-note">No events match this filter.</p>';
+  $('#eventList').querySelectorAll('button[data-event]').forEach(b=>b.onclick=()=>{selectedEventId=b.dataset.event;renderEvidence()});
+  const e=rows.find(x=>x.event.id===selectedEventId);
+  if(!e){$('#eventDetail').innerHTML='<p class="view-note">Select an event to inspect its evidence.</p>';return}
+  const alerts=alertFor(e.event.id);
+  const risky=e.event.outcome==='success'&&alerts.some(a=>a.rule===100104||a.rule===100105);
+  $('#eventDetail').innerHTML='<div class="evidence-title"><h3>Event '+esc(e.event.id)+'</h3><span class="pill '+(risky?'fail':alerts.length?'alert-pill':'pass')+'">'+(risky?'⚠ Compromise indicator':alerts.length?'▲ Alert triggered':'✓ Event recorded')+'</span></div>'
+   +'<dl class="evidence-fields"><dt>UTC timestamp</dt><dd>'+esc(timeOf(e))+'</dd><dt>Account</dt><dd>'+esc(e.user.name)+'</dd><dt>Source IP</dt><dd>'+esc(e.source.ip)+'</dd><dt>Location</dt><dd>'+esc((e.source.geo.city||'Unknown')+', '+(e.source.geo.country_iso_code||'Unknown'))+'</dd><dt>Client</dt><dd>'+esc(e.user_agent.name)+'</dd><dt>Action / outcome</dt><dd><strong class="'+(risky?'danger-text':'')+'">'+esc(e.event.action+' / '+e.event.outcome)+'</strong></dd><dt>Rules matched</dt><dd>'+(alerts.length?alerts.map(a=>'<span class="tag">'+esc(a.rule+' L'+a.level)+'</span>').join(''):'No high-severity alert')+'</dd></dl>'
+   +(risky?'<p class="risk-message">High risk: authentication succeeded after suspicious activity. Investigate this account before treating the login as legitimate.</p>':'')
+   +'<details class="raw-event"><summary>View raw synthetic JSON</summary><pre>'+esc(JSON.stringify(e,null,2))+'</pre></details>';
+}
+$('#eventFilter').addEventListener('change',()=>{selectedEventId=null;renderEvidence()});
+$('#alertFilter').addEventListener('change',feed);
+$('#selectedOnly').addEventListener('change',feed);
+document.querySelector('#detail').addEventListener('click',e=>{if(e.target.closest('#investigateCase'))document.querySelector('#evidence-section').scrollIntoView({behavior:'smooth',block:'start'})});
+$('#sidebarToggle').addEventListener('click',()=>{
+  const collapsed=document.querySelector('.shell').classList.toggle('collapsed');
+  $('#sidebarToggle').setAttribute('aria-expanded',String(!collapsed));
+  $('#sidebarToggle').setAttribute('aria-label',collapsed?'Expand sidebar':'Collapse sidebar');
+  remember('sidebar',collapsed?'collapsed':'expanded');
+});
+if(saved('sidebar','expanded')==='collapsed'){$('.shell').classList.add('collapsed');$('#sidebarToggle').setAttribute('aria-expanded','false');$('#sidebarToggle').setAttribute('aria-label','Expand sidebar')}
+
+function pick(id,eventId){sel=id;remember('case',sel);selectedEventId=eventId||null;render();if(eventId)document.querySelector('#evidence-section').scrollIntoView({behavior:'smooth',block:'start'})}
+function render(){seg();kpis();lanes();detail();feed();frameworks();renderEvidence()}
 $('#caseSearch').addEventListener('input',e=>{caseQuery=e.target.value;lanes()});$('#globalSearch').addEventListener('input',e=>{caseQuery=e.target.value;$('#caseSearch').value=caseQuery;lanes()});$('#caseFilter').addEventListener('change',e=>{caseFilter=e.target.value;lanes()});$('#sevFilter').addEventListener('change',e=>{severityFilter=e.target.value;lanes()});document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#globalSearch').focus()}});
-const scrollToTarget={overview:'#kpis',detections:'#detect-view',incidents:'#incident-section',rules:'#frameworks-section',reports:'#incident-section',settings:'footer'};document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n===b));document.querySelector(scrollToTarget[b.dataset.view]).scrollIntoView({behavior:'smooth',block:'start'})}));
+const scrollToTarget={overview:'#kpis',detections:'#detect-view',incidents:'#evidence-section',rules:'#frameworks-section',reports:'#incident-section',settings:'footer'};document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n===b));document.querySelector(scrollToTarget[b.dataset.view]).scrollIntoView({behavior:'smooth',block:'start'})}));
 if(D&&D.versions){render();story()}else document.querySelector('.content').insertAdjacentHTML('afterbegin','<p class="gap">No simulation data embedded. Run python tools/lab.py to generate dashboard/index.html.</p>');
 </script>
 </body>
