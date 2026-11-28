@@ -283,12 +283,13 @@ def main():
         results[k] = score(events, truth, detect(events, v["spray_window"]))
         results[k].update(label=v["label"], spray_window=v["spray_window"])
     payload = {"versions": results, "story": [[clock(t), txt, lv] for t, txt, lv in story(results["v2"])],
-               "rules": RULE_NAMES, "total_events": len(events)}
+               "rules": RULE_NAMES, "total_events": len(events),
+               "event_records": [{"case": truth[e["event"]["id"]], **e} for e in events]}
     (ROOT / "data" / "results.json").write_text(json.dumps(payload, indent=1))
     write_report(results)
     tpl = ROOT / "dashboard" / "template.html"
     if tpl.exists():
-        (ROOT / "dashboard" / "index.html").write_text(tpl.read_text().replace("/*__DATA__*/null", json.dumps(payload)))
+        (ROOT / "dashboard" / "index.html").write_text(tpl.read_text(encoding="utf-8").replace("/*__DATA__*/null", json.dumps(payload)), encoding="utf-8")
     for k, r in results.items():
         print(k, r["metrics"], "failing:", [c["id"] for c in r["cases"] if not c["pass"]])
     print(len(events), "events written")
