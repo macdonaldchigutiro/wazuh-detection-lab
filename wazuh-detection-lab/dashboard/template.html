@@ -129,6 +129,45 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 .triage-message{font-size:12px;color:#087852;font-weight:700;margin:8px 0 0;min-height:1em}
 .lane .dia:hover{stroke:#0e2d60;stroke-width:2.5px}
 .lane .tick:focus-visible,.lane .dia:focus-visible{outline:2px solid #1d65c8;outline-offset:2px}
+
+/* Investigation overflow repair: full-width panels and safe wrapping */
+#detect-view,.investigation-grid,#detail,#evidence-section,#eventList,#eventDetail{min-width:0;max-width:100%}
+.investigation-grid{grid-template-columns:minmax(0,1fr);gap:16px}
+.investigation-grid>.card{height:auto;min-width:0;overflow-wrap:anywhere}
+#detail{overflow-x:clip}
+#detail .dh{align-items:center;flex-wrap:wrap;gap:12px}
+#detail .dh h2{flex:1 1 250px;min-width:0;overflow-wrap:anywhere}
+#detail .sub,#detail .analyst-summary p{overflow-wrap:anywhere;max-width:100%}
+#detail .cols{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+#detail .cols>div,#detail .chips,#detail .chip{min-width:0;max-width:100%}
+#detail .chip{overflow-wrap:anywhere;word-break:normal}
+#detail .detail-summary{max-width:none;grid-template-columns:repeat(4,minmax(0,1fr))}
+#detail .detail-summary>div{min-width:0}
+#detail .detail-summary b{white-space:normal;overflow-wrap:anywhere}
+#detail .meta{overflow-wrap:anywhere}
+#detail .triage-box{max-width:100%;min-width:0}
+#detail textarea{width:100%;max-width:100%;box-sizing:border-box}
+#detail .triage-actions small{max-width:100%;overflow-wrap:anywhere}
+.investigation-grid .feed{max-height:350px;overflow:auto}
+.investigation-grid .feed li{grid-template-columns:90px minmax(0,1fr);gap:14px;min-width:0}
+.investigation-grid .feed li>span:last-child{min-width:0;overflow-wrap:anywhere}
+.evidence-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.evidence-grid>*,.evidence-title,.evidence-fields,.evidence-fields dd{min-width:0;max-width:100%}
+.event-row{min-width:0;max-width:100%}
+.evidence-fields{grid-template-columns:105px minmax(0,1fr)}
+.evidence-fields dd{overflow-wrap:anywhere;word-break:normal}
+.raw-event pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+.evidence-head{flex-wrap:wrap}
+@media(max-width:1250px){.evidence-grid{grid-template-columns:1fr}.evidence-list{max-height:360px}}
+@media(max-width:680px){
+ #detail .cols{grid-template-columns:1fr}
+ #detail .detail-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #detail .detail-summary>div:nth-child(2){border-right:0}
+ #detail .detail-summary>div:nth-child(-n+2){border-bottom:1px solid #dee6f0}
+ .investigation-grid .feed li{grid-template-columns:70px minmax(0,1fr);gap:9px}
+ .evidence-fields{grid-template-columns:1fr;gap:4px}
+ .evidence-fields dd{margin-bottom:8px}
+}
 </style>
 </head>
 <body>
