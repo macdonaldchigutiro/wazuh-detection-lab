@@ -511,8 +511,8 @@ async function refreshAudit(){
    const rows=data.entries||[];
    $('#auditCount').textContent=rows.length+' recorded action'+(rows.length===1?'':'s');
    $('#auditRows').innerHTML=rows.length?rows.map(a=>{
-     const detail=String(a.detail||''), long=detail.length>110||detail.includes('\\n');
-     const note=long?'<details class="audit-expander"><summary>'+esc(detail.slice(0,110).replace(/\\s+/g,' '))+'… <span>Read more</span></summary><p>'+esc(detail)+'</p></details>':esc(detail);
+     const detail=String(a.detail||''), long=detail.length>110||/[\r\n]/.test(detail);
+     const note=long?'<details class="audit-expander"><summary>'+esc(detail.slice(0,110).replace(/\s+/g,' '))+'… <span>Read more</span></summary><p>'+esc(detail)+'</p></details>':esc(detail);
      return '<tr><td class="audit-time">'+formatAuditTime(a.recorded_at)+'</td><td><strong>'+esc(a.incident_id)+'</strong><small>'+esc(a.incident_title)+'</small></td><td><span class="audit-action">'+esc(a.action)+'</span></td><td>'+esc(a.actor)+'</td><td class="audit-detail">'+note+'</td><td><button class="audit-open" data-case="'+esc(a.case_id)+'" type="button">Open case</button></td></tr>';
    }).join(''):'<tr><td colspan="6" class="audit-empty">No activity matches these filters.</td></tr>';
    $('#auditRows').querySelectorAll('button[data-case]').forEach(b=>b.onclick=()=>{
