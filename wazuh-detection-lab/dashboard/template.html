@@ -186,7 +186,7 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 .incident-actions a{color:#14598c;font-size:13px;font-weight:750}
 .incident-message{min-height:18px;color:#15774c;font-size:12px;font-weight:700}
 .incident-message.error{color:#ba3546}
-.incident-history-heading{font-size:16px;color:#183b61;margin:14px 0}
+.incident-history-heading{font-size:16px;color:#183b61;margin:14px 0;scroll-margin-top:24px}
 .incident-history{list-style:none;border-left:2px solid #cfdeed;padding:0 0 0 20px;margin:16px 0 0 9px}
 .incident-history li{position:relative;line-height:1.65;margin-bottom:19px;font-size:13px;overflow-wrap:anywhere}
 .incident-history li:before{content:"";position:absolute;left:-28px;top:5px;width:11px;height:11px;border-radius:50%;background:#3d84c2;border:2px solid white;box-shadow:0 0 0 1px #c8daeb}
@@ -205,6 +205,7 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
   <button class="active" data-view="detections"><i>◎</i><span>Detections</span></button>
   <button data-view="incidents"><i>♢</i><span>Incidents</span></button>
   <button data-view="cases" title="Case Management — saved investigations"><i>▣</i><span>Case Management</span></button>
+  <button data-view="history" title="Activity History — saved case actions and investigation notes"><i>◷</i><span>Activity History</span></button>
   <button data-view="rules"><i>▱</i><span>Rules</span></button>
   <button data-view="reports"><i>▥</i><span>Reports</span></button>
   <button data-view="settings"><i>⚙</i><span>About lab</span></button>
@@ -349,7 +350,7 @@ function renderPersistentCase(c){
   +'<div class="incident-fields"><label>Status<select id="incidentStatus">'+opts(['Open','Investigating','Resolved'],c.status)+'</select></label><label>Severity<select id="incidentSeverity">'+opts(['Low','Medium','High','Critical'],c.severity)+'</select></label><label>Assigned analyst<input id="incidentAssignee" maxlength="100" value="'+esc(c.assignee)+'" placeholder="Analyst name"></label></div>'
   +'<div class="incident-actions"><button id="incidentSave" type="button">Save incident changes</button><a href="/" title="Open standalone case manager">Full case manager ↗</a></div>'
   +'<label class="incident-note">New investigation note<textarea id="incidentNote" rows="3" maxlength="4000" placeholder="Document findings, evidence and decisions..."></textarea></label><div class="incident-actions"><button id="incidentAddNote" type="button">Add note to history</button></div>'
-  +'<p id="incidentMessage" class="incident-message" role="status"></p><h3 class="incident-history-heading">Activity history</h3><ol class="incident-history">'+(c.activity.length?c.activity.map(a=>'<li><strong>'+esc(a.action)+'</strong><time>'+esc(a.recorded_at)+'</time><p>'+esc(a.detail)+'</p></li>').join(''):'<li>No activity recorded yet.</li>')+'</ol>';
+  +'<p id="incidentMessage" class="incident-message" role="status"></p><h3 id="activity-history" class="incident-history-heading">Activity History</h3><ol class="incident-history">'+(c.activity.length?c.activity.map(a=>'<li><strong>'+esc(a.action)+'</strong><time>'+esc(a.recorded_at)+'</time><p>'+esc(a.detail)+'</p></li>').join(''):'<li>No activity recorded yet.</li>')+'</ol>';
  $('#incidentSave').onclick=async()=>{
    const b=$('#incidentSave');b.disabled=true;
    try{
@@ -385,7 +386,7 @@ async function loadPersistentCase(){
 function pick(id,eventId){sel=id;remember('case',sel);selectedEventId=eventId||null;render();if(eventId)document.querySelector('#evidence-section').scrollIntoView({behavior:'smooth',block:'start'})}
 function render(){seg();kpis();lanes();detail();loadTriage();feed();frameworks();renderEvidence();loadPersistentCase()}
 $('#caseSearch').addEventListener('input',e=>{caseQuery=e.target.value;lanes()});$('#globalSearch').addEventListener('input',e=>{caseQuery=e.target.value;$('#caseSearch').value=caseQuery;lanes()});$('#caseFilter').addEventListener('change',e=>{caseFilter=e.target.value;lanes()});$('#sevFilter').addEventListener('change',e=>{severityFilter=e.target.value;lanes()});document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#globalSearch').focus()}});
-const scrollToTarget={overview:'#kpis',detections:'#detect-view',incidents:'#evidence-section',cases:'#persistent-cases',rules:'#frameworks-section',reports:'#incident-section',settings:'footer'};document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n===b));document.querySelector(scrollToTarget[b.dataset.view]).scrollIntoView({behavior:'smooth',block:'start'})}));
+const scrollToTarget={overview:'#kpis',detections:'#detect-view',incidents:'#evidence-section',cases:'#persistent-cases',history:'#activity-history',rules:'#frameworks-section',reports:'#incident-section',settings:'footer'};document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n===b));(document.querySelector(scrollToTarget[b.dataset.view])||document.querySelector('#persistent-cases')).scrollIntoView({behavior:'smooth',block:'start'})}));
 if(D&&D.versions){render();story()}else document.querySelector('.content').insertAdjacentHTML('afterbegin','<p class="gap">No simulation data embedded. Run python tools/lab.py to generate dashboard/index.html.</p>');
 </script>
 </body>
