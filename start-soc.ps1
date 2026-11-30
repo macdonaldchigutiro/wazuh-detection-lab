@@ -73,7 +73,7 @@ try {
 
     if (-not (Test-Path -LiteralPath $templateFile)) { throw "Dashboard template missing: $templateFile" }
     $template = Get-Content -LiteralPath $templateFile -Raw -Encoding UTF8
-    $requiredFeatures = @('formatAuditTime(', 'audit-expander', 'Print / Save PDF report', 'incidentPriority', 'incidentResolution', 'incidentClosure', 'evidenceRecords', 'evidenceAdd', 'Verify SHA-256')
+    $requiredFeatures = @('formatAuditTime(', 'audit-expander', 'Print / Save PDF report', 'incidentPriority', 'incidentResolution', 'incidentClosure', 'evidenceRecords', 'evidenceAdd', 'Verify SHA-256', 'investigationPanel', 'investigationData', 'findingSave')
     foreach ($feature in $requiredFeatures) {
         if (-not $template.Contains($feature)) {
             throw "Your dashboard template is outdated (missing $feature). Run git pull --ff-only origin main from the outer project folder."
@@ -85,6 +85,8 @@ try {
     }
     $evidenceModule = Join-Path $app "tools\evidence_store.py"
     if (-not (Test-Path -LiteralPath $evidenceModule)) { throw "Phase 6 evidence storage module missing. Pull the latest GitHub changes." }
+    $investigationModule = Join-Path $app "tools\investigation.py"
+    if (-not (Test-Path -LiteralPath $investigationModule)) { throw "Phase 7 investigation module missing. Pull latest GitHub changes." }
     $python = (Get-Command python -ErrorAction Stop).Source
     Write-Host "Generating the latest dashboard with $python..."
     & $python -X utf8 $labFile
@@ -114,7 +116,8 @@ try {
                 $dashboard.Content -match '<html' -and
                 $dashboard.Content.Contains('formatAuditTime(') -and
                 $dashboard.Content.Contains('Print / Save PDF report') -and
-                $dashboard.Content.Contains('evidenceRecords')) {
+                $dashboard.Content.Contains('evidenceRecords') -and
+                $dashboard.Content.Contains('investigationPanel')) {
                 $ok = $true
                 break
             }
@@ -139,6 +142,9 @@ try {
     if ($null -eq $evidenceHealth.evidence) { throw "Phase 6 evidence API returned an unexpected response." }
     Write-Host "Verified Activity History API: $base/api/activity"
     Write-Host "Verified Evidence API: $base/api/cases/INC-0C03/evidence"
+    $investigationHealth = Invoke-RestMethod -Uri "$base/api/cases/INC-0C03/investigation" -TimeoutSec 3 -ErrorAction Stop
+    if ($investigationHealth.case_id -ne "C03") { throw "Phase 7 investigation API returned invalid case data." }
+    Write-Host "Verified Investigation API: $base/api/cases/INC-0C03/investigation"
     Write-Host "Verified dashboard features: UTC dates, expandable notes, PDF reports, Phase 5 response controls"
     Write-Host "Saved case manager: $base/"
     Write-Host "New server PID: $($process.Id)"
