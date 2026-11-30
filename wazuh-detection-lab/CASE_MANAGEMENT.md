@@ -153,3 +153,15 @@ python -m unittest discover -s tests -v
 ~~~
 
 To test, open **Case Management → INC-0C03**. For an existing Open incident, advance to Triaged, then Investigating, then Contained; try resolving without a resolution note (should be rejected), then supply the note. Try closing without a closure reason (should be rejected), then save the reason to close. The audit centre should show each transition. Use a test incident for this sequence if you do not want to close an existing investigation.
+
+## Phase 5.1 — Closure/reopen reason persistence repair
+
+Earlier versions intentionally cleared the current closure reason when a Closed incident was reopened, and stored reopening reasons only as audit text. Both behaviours made the reasons appear missing on refresh.
+
+The server now adds a **reopen_reason** field to the existing SQLite incidents table without dropping records, keeps the last recorded closure reason when reopening, and writes the latest reopening reason into both the incident record and Activity History. The dashboard displays **Previous reopen reason** separately from the blank **New reopen reason** field, so every future reopening still requires a fresh justification.
+
+On server startup, the migration tries to recover formerly cleared closure and reopen reasons from the stored **Closed** and **Reopened** activity entries if the respective incident fields are empty. Recovery is best-effort and only possible when the old activity entry contains the reason. The audit history remains the chronological source of every prior reason; the incident fields display the most recent reason.
+
+If a previously closed case is reopened, its last closure reason is a **historical record** and should be updated when a later closure is performed. Do not present a previous closure as evidence that a new investigation has been completed.
+
+Tests: `python -m unittest discover -s tests -v` from the inner `wazuh-detection-lab` directory.
