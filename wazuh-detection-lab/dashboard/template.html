@@ -288,7 +288,7 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
   <div class="audit-filterbar">
     <label class="audit-search-label">Search <input id="auditSearch" placeholder="Search notes, incidents, actions..." aria-label="Search activity history"></label>
     <label>Incident <select id="auditCase" aria-label="Filter by incident"><option value="">All incidents</option></select></label>
-    <label>Actor <select id="auditActor" aria-label="Filter by actor"><option value="">All actors</option></select></label>
+    <label>Assigned analyst <select id="auditAssignee" aria-label="Filter by assigned analyst"><option value="">All analysts</option></select></label>
     <label>Action <select id="auditAction" aria-label="Filter by action"><option value="">All actions</option></select></label>
     <label>From <input id="auditFrom" type="date" aria-label="Activity start date"></label>
     <label>To <input id="auditTo" type="date" aria-label="Activity end date"></label>
@@ -296,7 +296,7 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
     <button id="auditClear" type="button" class="audit-clear">Clear filters</button>
   </div>
   <div class="audit-meta"><span id="auditCount">Loading activity...</span><span class="audit-local">● Local simulated investigations</span></div>
-  <div class="audit-table-wrap"><table class="audit-table"><thead><tr><th>Time (UTC)</th><th>Incident</th><th>Action</th><th>Actor</th><th>Details</th><th>Investigate</th></tr></thead><tbody id="auditRows"><tr><td colspan="6">Loading recorded actions…</td></tr></tbody></table></div>
+  <div class="audit-table-wrap"><table class="audit-table"><thead><tr><th>Time (UTC)</th><th>Incident</th><th>Action</th><th>Recorded actor</th><th>Details</th><th>Investigate</th></tr></thead><tbody id="auditRows"><tr><td colspan="6">Loading recorded actions…</td></tr></tbody></table></div>
   <p id="auditError" class="audit-error" role="status"></p>
   <p class="audit-footnote">Audit actor reflects the value recorded at the time of the action (older entries may say “Local analyst”). “Assigned analyst” is a current case field and is not proof of who performed a past action. This is a local demonstration, not a tamper-proof compliance audit.</p>
  </section>
@@ -461,9 +461,9 @@ async function loadPersistentCase(){
 
 /* All-case audit log: query and export the same filtered SQLite rows. */
 let auditReq=0,auditReady=false,auditTimer=null;
-const auditControls=['auditSearch','auditCase','auditActor','auditAction','auditFrom','auditTo','auditSort'];
+const auditControls=['auditSearch','auditCase','auditAssignee','auditAction','auditFrom','auditTo','auditSort'];
 function auditParams(){
- const map=[['search','auditSearch'],['case','auditCase'],['actor','auditActor'],['action','auditAction'],['from','auditFrom'],['to','auditTo'],['sort','auditSort']];
+ const map=[['search','auditSearch'],['case','auditCase'],['assignee','auditAssignee'],['action','auditAction'],['from','auditFrom'],['to','auditTo'],['sort','auditSort']];
  const params=new URLSearchParams();
  for(const [name,id] of map){const v=$('#'+id).value.trim();if(v)params.set(name,v)}
  return params;
@@ -480,7 +480,7 @@ async function initAudit(){
    const list=data.entries||[];
    const unique=(key)=>[...new Set(list.map(row=>row[key]).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
    $('#auditCase').innerHTML='<option value="">All incidents</option>'+unique('incident_id').map(auditOption).join('');
-   $('#auditActor').innerHTML='<option value="">All actors</option>'+unique('actor').map(auditOption).join('');
+   $('#auditAssignee').innerHTML='<option value="">All analysts</option>'+unique('current_assignee').map(auditOption).join('');
    $('#auditAction').innerHTML='<option value="">All actions</option>'+unique('action').map(auditOption).join('');
    auditReady=true;
    await refreshAudit();
@@ -510,7 +510,7 @@ $('#auditExport').onclick=()=>{
  const link=document.createElement('a');link.href=href;link.download='soc-activity-history.csv';document.body.append(link);link.click();link.remove();
 };
 $('#auditClear').onclick=()=>{for(const id of auditControls)$('#'+id).value=id==='auditSort'?'newest':'';refreshAudit()};
-for(const id of ['auditCase','auditActor','auditAction','auditFrom','auditTo','auditSort'])$('#'+id).addEventListener('change',refreshAudit);
+for(const id of ['auditCase','auditAssignee','auditAction','auditFrom','auditTo','auditSort'])$('#'+id).addEventListener('change',refreshAudit);
 $('#auditSearch').addEventListener('input',()=>{clearTimeout(auditTimer);auditTimer=setTimeout(refreshAudit,250)});
 
 function pick(id,eventId){sel=id;remember('case',sel);selectedEventId=eventId||null;render();if(eventId)document.querySelector('#evidence-section').scrollIntoView({behavior:'smooth',block:'start'})}
