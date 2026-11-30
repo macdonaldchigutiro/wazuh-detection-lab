@@ -279,6 +279,29 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 .evidence-item p{font-size:12px;color:#47617b;margin:7px 0}
 .evidence-verify{font-size:12px;font-weight:800;padding:8px 10px;border-radius:8px;margin:7px 0 0!important}
 .evidence-verify.pass{background:#e5f6f0;color:#12684b}.evidence-verify.fail{background:#ffeaeb;color:#ac2b46}
+
+/* Phase 7: offline simulated investigation */
+.investigation-panel{border:1px solid #c3d2e6;background:#f6f9fd;border-radius:14px;padding:19px;margin:22px 0}
+.investigation-panel h3{color:#153e66;margin:0 0 10px;font-size:18px}.investigation-panel h3 small{font-size:11px;color:#6e8399}
+.investigation-panel h4{font-size:15px;margin:19px 0 10px;color:#1d446a}
+.investigation-controls{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px;margin:12px 0}
+.investigation-controls label{display:flex;flex-direction:column;flex:1 1 175px;gap:5px;font-size:12px;font-weight:700;color:#31516f}
+.investigation-controls input,.investigation-controls select{min-width:0;width:100%;padding:10px;border:1px solid #adc5df;border-radius:8px;background:white;color:#153856}
+.investigation-controls button{padding:11px 15px;background:#17446e;border:0;color:white;border-radius:9px;cursor:pointer;font-weight:700}
+.investigation-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px;margin:15px 0}
+.investigation-stats>div{background:white;border:1px solid #d1ddec;border-radius:11px;padding:12px}
+.investigation-stats strong{display:block;color:#1c4974;font-size:22px}.investigation-stats small{display:block;color:#6f8091;font-size:11px}
+.investigation-ip-list,.investigation-mitre{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.investigation-ip,.investigation-mitre article{background:white;border:1px solid #cbd9eb;border-radius:11px;padding:12px;color:#254568;text-align:left}
+.investigation-ip{cursor:pointer}.investigation-ip small,.investigation-mitre small,.investigation-finding small{display:block;margin-top:5px;color:#6e8398}
+.investigation-mitre a{display:inline-block;margin-top:8px;font-size:12px;overflow-wrap:anywhere}
+.investigation-table-scroll{overflow:auto;background:white;border:1px solid #ccdaeb;border-radius:11px;max-height:410px}
+.investigation-table{border-collapse:collapse;width:100%;min-width:860px;font-size:11px}
+.investigation-table th,.investigation-table td{padding:9px;border-bottom:1px solid #e1eaf4;text-align:left;white-space:nowrap}
+.investigation-table th{position:sticky;top:0;background:#e9f1fa;color:#244c73}
+.investigation-alert{display:inline-block;background:#fff0d8;color:#885e1d;border-radius:6px;padding:3px 5px}
+.investigation-finding{background:white;border:1px solid #d3dfed;border-radius:10px;padding:13px;margin:10px 0;overflow-wrap:anywhere}
+.investigation-finding p{white-space:pre-wrap;color:#314e6c;font-size:12px}
 </style>
 </head>
 <body>
@@ -457,6 +480,14 @@ function renderPersistentCase(c){
   +'<div class="incident-actions"><button id="incidentSave" type="button">Save incident changes</button><a target="_blank" rel="noopener" href="/reports/'+encodeURIComponent(c.id)+'" title="Printable incident report">Print / Save PDF report ↗</a><a href="/" title="Open standalone case manager">Full case manager ↗</a></div>'
   +'<p id="incidentMessage" class="incident-message" role="alert" aria-live="assertive"></p>'
   +'<label class="incident-note">New investigation note<textarea id="incidentNote" rows="3" maxlength="4000" placeholder="Document findings, evidence and decisions..."></textarea></label><div class="incident-actions"><button id="incidentAddNote" type="button">Add note to history</button></div>'
+  +'<section class="investigation-panel" id="investigationPanel"><h3>Investigation &amp; Threat Context <small>Phase 7 · offline lab</small></h3>'
+  +'<p class="view-note">Explore synthetic authentication events, correlate source IPs across lab cases, inspect mapped MITRE ATT&amp;CK techniques and record evidence-backed analyst findings. No online reputation checks or live Wazuh data.</p>'
+  +'<div class="investigation-controls"><label>Filter related events by IP<input id="investigationIp" placeholder="Enter one of the case source IPs"></label><button id="investigationSearch" type="button">Investigate IP</button><button id="investigationReset" type="button">Clear IP filter</button></div>'
+  +'<p id="investigationMessage" class="incident-message" role="status"></p><div id="investigationData">Loading investigation…</div>'
+  +'<h4>Analyst findings</h4><div class="investigation-controls"><label>Assessment<select id="findingVerdict">'+opts(["Inconclusive","Confirmed malicious","Benign"],"Inconclusive")+'</select></label><label>Analyst<input id="findingAnalyst" maxlength="100" placeholder="Local analyst"></label><label>Evidence IDs (comma-separated)<input id="findingEvidence" placeholder="1, 2"></label></div>'
+  +'<label class="incident-note">Investigation conclusion<textarea id="findingNarrative" rows="4" maxlength="4000" placeholder="Explain your conclusion, what events support it, and any uncertainties."></textarea></label>'
+  +'<div class="incident-actions"><button id="findingSave" type="button">Record analyst finding</button></div><p id="findingMessage" class="incident-message" role="status"></p>'
+  +'<div id="investigationFindings">Loading findings…</div></section>'
   +'<section class="evidence-panel"><h3>Evidence Management <small>Local simulation · SHA-256</small></h3><p class="view-note">Register an authentication log, JSON event, investigation text or small evidence file. Records are append-only through this application. Hash verification detects accidental changes, not deliberate database tampering.</p>'
   +'<div class="evidence-form"><label>Evidence type<select id="evidenceKind">'+opts(['Log','JSON','Text','File'],'Log')+'</select></label><label>Evidence name<input id="evidenceName" maxlength="120" placeholder="auth-failures.log"></label><label>Source IP (optional)<input id="evidenceIp" placeholder="192.0.2.41"></label><label>Event ID (optional)<input id="evidenceEvent" maxlength="120" placeholder="signin-0095"></label><label>Captured at (optional)<input id="evidenceCaptured" placeholder="2026-11-30T21:30:00+00:00"></label><label>Summary<input id="evidenceDescription" maxlength="1500" placeholder="Authentication failures reviewed"></label></div>'
   +'<label class="incident-note">Log / JSON / text contents<textarea id="evidenceContent" rows="5" placeholder="Paste a simulated event or short log entry (up to 256 KiB)"></textarea></label>'
@@ -471,6 +502,27 @@ function renderPersistentCase(c){
      if(auditReady)await refreshAudit();
    }catch(e){incidentMessage(e.message,true)}finally{b.disabled=false}
  };
+ $('#investigationSearch').onclick=()=>loadCaseInvestigation(c.id,$('#investigationIp').value.trim());
+ $('#investigationReset').onclick=()=>{ $('#investigationIp').value='';loadCaseInvestigation(c.id,'') };
+ $('#findingSave').onclick=async()=>{
+  const button=$('#findingSave'),msg=$('#findingMessage'),raw=$('#findingEvidence').value.trim();
+  if(raw&&!/^\d+(\s*,\s*\d+)*$/.test(raw)){msg.textContent='Evidence IDs must be positive integers separated by commas.';msg.className='incident-message error';return}
+  const refs=raw?raw.split(',').map(x=>Number(x.trim())):[];
+  button.disabled=true;
+  try{
+   await incidentRequest('/api/cases/'+encodeURIComponent(c.id)+'/findings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+     verdict:$('#findingVerdict').value,narrative:$('#findingNarrative').value,
+     evidence_refs:refs,analyst:$('#findingAnalyst').value.trim()||'Local analyst'
+   })});
+   await loadCaseFindings(c.id);
+   $('#findingNarrative').value=''; $('#findingEvidence').value='';
+   msg.textContent='Finding saved to the incident and Activity History.';msg.className='incident-message success';
+   if(auditReady)await refreshAudit();
+  }catch(err){msg.textContent='Finding not saved: '+err.message;msg.className='incident-message error';msg.scrollIntoView({block:'center'})}
+  finally{button.disabled=false}
+ };
+ loadCaseInvestigation(c.id,'');
+ loadCaseFindings(c.id);
  $('#evidenceAdd').onclick=async()=>{
   const button=$('#evidenceAdd'), msg=$('#evidenceMessage');
   const file=$('#evidenceFile').files[0], name=$('#evidenceName').value.trim();
@@ -503,6 +555,39 @@ function renderPersistentCase(c){
      if(auditReady)await refreshAudit();
    }catch(e){incidentMessage(e.message,true)}finally{b.disabled=false}
  };
+}
+
+async function loadCaseInvestigation(caseId,focusIp){
+ const root=$('#investigationData'),message=$('#investigationMessage');if(!root)return;
+ message.textContent='';root.textContent='Loading simulated event correlation…';
+ try{
+  const payload=await incidentRequest('/api/cases/'+encodeURIComponent(caseId)+'/investigation'+(focusIp?'?ip='+encodeURIComponent(focusIp):''));
+  const p=payload.correlation;
+  const summary='<div class="investigation-stats"><div><strong>'+payload.total_case_events+'</strong><small>Case events</small></div><div><strong>'+p.matched_events+'</strong><small>Related events</small></div><div><strong>'+p.distinct_accounts+'</strong><small>Accounts</small></div><div><strong>'+p.failures+'</strong><small>Failed sign-ins</small></div><div><strong>'+p.successes+'</strong><small>Successful sign-ins</small></div></div>';
+  const ipCards=(payload.source_ips||[]).map(x=>'<button type="button" class="investigation-ip" data-investigate-ip="'+esc(x.ip)+'"><strong>'+esc(x.ip)+'</strong><small>'+x.case_events+' case events · '+x.all_lab_events+' lab events</small><small>'+x.users.length+' accounts · cases '+esc(x.related_cases.join(', '))+'</small></button>').join('')||'<p>No source IPs in this case.</p>';
+  const mitre=(payload.techniques||[]).map(t=>'<article><strong>'+esc(t.id)+' · '+esc(t.name)+'</strong><small>'+esc(t.tactic)+'</small><a href="'+esc(t.reference)+'" target="_blank" rel="noopener noreferrer">MITRE technique reference ↗</a></article>').join('')||'<p>No mapped techniques in this scenario.</p>';
+  const timeline=(payload.timeline||[]).map(e=>{
+   const a=(e.alerts||[]).map(v=>'<span class="investigation-alert">Rule '+esc(String(v.rule))+' · L'+esc(String(v.level))+'</span>').join('');
+   return '<tr><td>'+esc(e.timestamp)+'</td><td>'+esc(e.event_id)+'</td><td>'+esc(e.user)+'</td><td>'+esc(e.source_ip)+'</td><td>'+esc(e.action)+'</td><td>'+esc(e.outcome)+'</td><td>'+esc(e.city)+' '+esc(e.country)+'</td><td>'+esc(e.device)+'</td><td>'+a+'</td></tr>';
+  }).join('')||'<tr><td colspan="9">No matching simulated events.</td></tr>';
+  root.innerHTML=summary+'<p class="view-note"><strong>Correlation:</strong> '+esc(p.basis)+'. Related cases: '+esc(p.related_cases.join(', ')||'none')+'. MFA denied: '+p.mfa_denied+', approved: '+p.mfa_approved+'.</p>'
+   +'<h4>Case source IPs</h4><div class="investigation-ip-list">'+ipCards+'</div>'
+   +'<h4>MITRE ATT&amp;CK mapping</h4><div class="investigation-mitre">'+mitre+'</div>'
+   +'<h4>Event timeline <small>(UTC · '+payload.returned_events+' shown)</small></h4><div class="investigation-table-scroll"><table class="investigation-table"><thead><tr><th>Time UTC</th><th>Event</th><th>Account</th><th>Source IP</th><th>Action</th><th>Outcome</th><th>Location</th><th>Agent</th><th>Lab alerts</th></tr></thead><tbody>'+timeline+'</tbody></table></div>'
+   +'<p class="view-note">'+esc(payload.limitations)+(payload.truncated?' Timeline truncated to 500 events.':'')+'</p>';
+  root.querySelectorAll('[data-investigate-ip]').forEach(b=>b.onclick=()=>{
+   const ip=b.dataset.investigateIp;$('#investigationIp').value=ip;loadCaseInvestigation(caseId,ip)
+  });
+ }catch(err){root.textContent='Unable to load investigation: '+err.message;message.textContent=err.message;message.className='incident-message error'}
+}
+async function loadCaseFindings(caseId){
+ const root=$('#investigationFindings');if(!root)return;
+ try{
+  const result=await incidentRequest('/api/cases/'+encodeURIComponent(caseId)+'/findings');
+  root.innerHTML=(result.findings||[]).length?result.findings.map(f=>
+   '<article class="investigation-finding"><strong>#'+f.id+' · '+esc(f.verdict)+'</strong><small>'+esc(f.created_at)+' · '+esc(f.analyst)+'</small><p>'+esc(f.narrative)+'</p><small>Evidence references: '+esc(f.evidence_refs.join(', ')||'None')+'</small></article>'
+  ).join(''):'<p class="view-note">No analyst findings recorded yet.</p>';
+ }catch(err){root.textContent='Could not load findings: '+err.message}
 }
 async function loadCaseEvidence(incidentId){
  const holder=$('#evidenceRecords');if(!holder)return;
