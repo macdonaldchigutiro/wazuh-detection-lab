@@ -77,6 +77,45 @@ class CaseServerTest(unittest.TestCase):
         self.assertEqual(reloaded["status"], "Investigating")
         self.assertEqual(len(reloaded["activity"]), 2)
 
+
+    def test_cross_case_activity_filters_and_csv(self):
+        # Seed a second attack without changing existing case records.
+        with mod.connect() as db:
+            db.execute("""INSERT INTO incidents
+                (id, case_id, title, severity, status, assignee, summary, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                ("INC-0C04", "C04", "Password spraying", "Medium", "Open",
+                 "", "Another synthetic incident", mod.now(), mod.now()))
+        first_id = self.request("/api/cases")["cases"][-1]["id"]
+        self.request("/api/cases/" + first_id, "PATCH",
+                     {"status": "Investigating"})
+        self.request("/api/cases/INC-0C04/notes", "POST",
+                     {"note": "Review correlated sign-in failures"})
+        all_history = self.request("/api/activity")
+        self.assertEqual(all_history["total"], 2)
+        self.assertEqual(len(self.request("/api/activity?case=INC-0C04")["entries"]), 1)
+        self.assertEqual(len(self.request("/api/activity?action=Note")["entries"]), 1)
+        self.assertEqual(len(self.request("/api/activity?search=correlated")["entries"]), 1)
+        asc = self.request("/api/activity?sort=oldest")["entries"]
+        self.assertEqual(asc[0]["action"], "Updated")
+        with urlopen(self.base + "/api/activity.csv?action=Note", timeout=5) as reply:
+            data = reply.read().decode("utf-8-sig")
+            self.assertEqual(reply.headers.get_content_type(), "text/csv")
+        self.assertIn("INC-0C04", data)
+        self.assertIn("Review correlated", data)
+        self.assertNotIn("INC-0C03", data)
+
+    def test_activity_rejects_invalid_dates_and_sort(self):
+        for query in ("from=2026-99-01", "sort=random",
+                      "from=2026-12-05&to=2026-12-01"):
+            with self.subTest(query=query), self.assertRaises(HTTPError) as error:
+                self.request("/api/activity?" + query)
+            self.assertEqual(error.exception.code, 400)
+
+    def test_csv_formula_escape(self):
+        self.assertTrue(mod.csv_safe("=HYPERLINK(1)").startswith("'"))
+        self.assertEqual(mod.csv_safe("Routine note"), "Routine note")
+
     def test_invalid_status_rejected(self):
         incident_id = self.request("/api/cases")["cases"][0]["id"]
         with self.assertRaises(HTTPError) as error:
