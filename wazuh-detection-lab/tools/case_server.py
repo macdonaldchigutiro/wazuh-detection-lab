@@ -101,6 +101,7 @@ def activity_query(db, query_string):
     search = one("search")[:200]
     case_id = one("case")
     actor = one("actor")
+    assignee = one("assignee")
     action = one("action")
     start = one("from")
     end = one("to")
@@ -130,6 +131,9 @@ def activity_query(db, query_string):
     if actor:
         conditions.append("a.actor = ?")
         params.append(actor)
+    if assignee:
+        conditions.append("i.assignee = ?")
+        params.append(assignee)
     if action:
         conditions.append("a.action = ?")
         params.append(action)
