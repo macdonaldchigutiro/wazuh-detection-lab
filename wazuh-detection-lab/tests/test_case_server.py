@@ -225,6 +225,84 @@ class CaseServerTest(unittest.TestCase):
         self.assertEqual(case["activity"][0]["detail"], "Previously saved evidence")
         self.request("/api/cases/INC-0C03", "PATCH", {"status": "Triaged"})
 
+    def test_phase7_ip_correlation_timeline_and_mitre(self):
+        data = {
+            "versions": {"v2": {"cases": [
+                {"id": "C03", "name": "Brute force", "desc": "Test case",
+                 "malicious": True, "tech": ["T1110.001", "T1078"],
+                 "alerts": [{"rule": 100102, "event_id": "E00002",
+                             "level": 10, "desc": "Brute force", "ip": "203.0.113.50",
+                             "mitre": ["T1110.001"]}]}
+            ]}},
+            "event_records": [
+                {"case": "C03", "@timestamp": "2026-11-24T10:00:00Z",
+                 "event": {"id": "E00001", "action": "signin", "outcome": "failure"},
+                 "user": {"name": "j.okafor"}, "source": {"ip": "203.0.113.50",
+                 "geo": {"country_iso_code": "RU", "city": "Moscow"}},
+                 "user_agent": {"name": "python-requests"}},
+                {"case": "C03", "@timestamp": "2026-11-24T10:00:08Z",
+                 "event": {"id": "E00002", "action": "signin", "outcome": "success"},
+                 "user": {"name": "j.okafor"}, "source": {"ip": "203.0.113.50",
+                 "geo": {"country_iso_code": "RU", "city": "Moscow"}},
+                 "user_agent": {"name": "python-requests"}},
+                {"case": "C00", "@timestamp": "2026-11-24T09:00:00Z",
+                 "event": {"id": "E00003", "action": "signin", "outcome": "failure"},
+                 "user": {"name": "a.bello"}, "source": {"ip": "203.0.113.50",
+                 "geo": {"country_iso_code": "GB", "city": "London"}},
+                 "user_agent": {"name": "Chrome"}}
+            ]
+        }
+        mod.RESULTS.write_text(json.dumps(data), encoding="utf-8")
+        base = "/api/cases/INC-0C03/investigation"
+        result = self.request(base)
+        self.assertEqual(result["total_case_events"], 2)
+        self.assertEqual(result["correlation"]["matched_events"], 2)
+        self.assertEqual(result["timeline"][1]["alerts"][0]["rule"], 100102)
+        self.assertTrue(any(t["id"] == "T1110.001" for t in result["techniques"]))
+        correlated = self.request(base + "?ip=203.0.113.50")
+        self.assertEqual(correlated["correlation"]["matched_events"], 3)
+        self.assertEqual(correlated["correlation"]["related_cases"], ["C00", "C03"])
+        self.assertEqual(correlated["timeline"][0]["event_id"], "E00003")
+        with self.assertRaises(HTTPError) as invalid:
+            self.request(base + "?ip=not-an-ip")
+        self.assertEqual(invalid.exception.code, 400)
+
+    def test_phase7_analyst_findings_evidence_validation_and_audit(self):
+        route = "/api/cases/INC-0C03"
+        posted = self.request(route + "/evidence", "POST", {
+            "kind": "Text", "filename": "finding-note.txt",
+            "content": "Synthetic authentication log"
+        })
+        evidence_id = posted["evidence"]["id"]
+        payload = {
+            "verdict": "Confirmed malicious",
+            "narrative": "Simulated password guessing sequence and success confirmed in lab.",
+            "evidence_refs": [evidence_id],
+            "analyst": "Lab analyst"
+        }
+        finding = self.request(route + "/findings", "POST", payload)["finding"]
+        self.assertEqual(finding["evidence_refs"], [evidence_id])
+        self.assertEqual(self.request(route + "/findings")["findings"][0]["verdict"],
+                         "Confirmed malicious")
+        self.assertEqual(self.request(route)["findings"][0]["id"], finding["id"])
+        self.assertTrue(any(a["action"] == "Finding recorded" for a in
+                            self.request(route)["activity"]))
+        mod.init_database()
+        self.assertEqual(self.request(route)["findings"][0]["narrative"], payload["narrative"])
+        with self.assertRaises(HTTPError) as bad_evidence:
+            self.request(route + "/findings", "POST",
+                         dict(payload, evidence_refs=[evidence_id + 999]))
+        self.assertEqual(bad_evidence.exception.code, 400)
+        with self.assertRaises(HTTPError) as bad_verdict:
+            self.request(route + "/findings", "POST",
+                         dict(payload, verdict="Automatically compromised"))
+        self.assertEqual(bad_verdict.exception.code, 400)
+        with mod.connect() as db:
+            db.execute("UPDATE incidents SET status='Closed' WHERE id='INC-0C03'")
+        with self.assertRaises(HTTPError) as closed:
+            self.request(route + "/findings", "POST", payload)
+        self.assertEqual(closed.exception.code, 400)
+
     def test_evidence_registration_integrity_and_download(self):
         incident_id = "INC-0C03"
         content = '{"event_id":"E-42","event":"failed_login","ip":"192.0.2.42"}'
