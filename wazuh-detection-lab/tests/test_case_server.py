@@ -88,13 +88,14 @@ class CaseServerTest(unittest.TestCase):
                  "", "Another synthetic incident", mod.now(), mod.now()))
         first_id = "INC-0C03"
         self.request("/api/cases/" + first_id, "PATCH",
-                     {"status": "Investigating"})
+                     {"status": "Investigating", "assignee": "Demo analyst"})
         self.request("/api/cases/INC-0C04/notes", "POST",
                      {"note": "Review correlated sign-in failures"})
         all_history = self.request("/api/activity")
         self.assertEqual(all_history["total"], 2)
         self.assertEqual(len(self.request("/api/activity?case=INC-0C04")["entries"]), 1)
         self.assertEqual(len(self.request("/api/activity?action=Note")["entries"]), 1)
+        self.assertEqual(len(self.request("/api/activity?assignee=Demo%20analyst")["entries"]), 1)
         self.assertEqual(len(self.request("/api/activity?search=correlated")["entries"]), 1)
         asc = self.request("/api/activity?sort=oldest")["entries"]
         self.assertEqual(asc[0]["action"], "Updated")
