@@ -484,7 +484,7 @@ async function initAudit(){
    $('#auditAction').innerHTML='<option value="">All actions</option>'+unique('action').map(auditOption).join('');
    auditReady=true;
    await refreshAudit();
- }catch(e){$('#auditError').textContent='Cannot read activity records: '+e.message;$('#auditCount').textContent='Activity unavailable';}
+ }catch(e){$('#auditError').textContent='Activity API unavailable. From the outer project folder, run: .\\start-soc.ps1. This launcher replaces an outdated server and verifies the API before opening the dashboard. Technical detail: '+e.message;$('#auditCount').textContent='Server verification required';}
 }
 async function refreshAudit(){
  if(!auditReady)return;
