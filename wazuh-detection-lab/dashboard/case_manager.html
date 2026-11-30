@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wazuh SOC Lab | Case management</title>
+<style>
+:root{font:15px/1.5 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;color:#162b48;background:#edf3fb}
+*{box-sizing:border-box}
+body{margin:0}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #7babef;outline-offset:2px}
+header{background:#0e2440;color:white;padding:24px clamp(18px,4vw,54px);display:flex;gap:22px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header h1{font-size:26px;letter-spacing:-.5px;margin:2px 0}
+header small{color:#bdd6ed}
+.mode{display:inline-block;border:1px solid #a6d2ce;border-radius:9px;color:#c8f3df;padding:6px 10px;font-size:12px;font-weight:800}
+main{max-width:1450px;margin:auto;padding:28px clamp(15px,3vw,40px)}
+.summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:22px}
+.stat,.panel{background:white;border:1px solid #cddbea;border-radius:16px;box-shadow:0 4px 18px #17355709}
+.stat{padding:18px}
+.stat strong{display:block;font-size:30px;color:#123e6a}
+.stat span{color:#526981;font-size:13px;font-weight:650}
+.workspace{display:grid;grid-template-columns:minmax(280px,.85fr) minmax(0,1.55fr);gap:18px;align-items:start}
+.panel{min-width:0;padding:20px}
+h2{font-size:21px;color:#102947;margin:0 0 4px}
+.sub{color:#677d94;font-size:13px;margin:0 0 15px}
+.case-list{display:grid;gap:9px;max-height:660px;overflow:auto}
+.case-button{text-align:left;background:#f8fbff;border:1.5px solid #d4e0ee;border-radius:12px;padding:13px 14px;width:100%;display:grid;gap:5px}
+.case-button:hover{border-color:#6696c8}
+.case-button.active{border-color:#1a6696;background:#edf6ff;box-shadow:inset 4px 0 #1c729e}
+.case-button strong{font-size:14px;color:#163a61}
+.case-button small{font-size:12px;color:#64798b}
+.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:space-between}
+.pill{display:inline-block;border-radius:99px;padding:3px 9px;font-size:11px;font-weight:800;border:1px solid #bfd2e3;background:#edf3f9;color:#234e75}
+.pill.high,.pill.critical{background:#fff0ee;color:#ac3642;border-color:#f1bdc3}
+.pill.medium{background:#fff6dc;color:#946018;border-color:#f0d5a0}
+.pill.resolved{background:#e5f7ed;color:#0d7551;border-color:#bde3cc}
+.pill.investigating{background:#e6f1ff;color:#1f5b99;border-color:#c2d7f0}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:20px 0}
+label{display:grid;gap:6px;font-size:12px;color:#46617b;font-weight:800}
+select,input,textarea{min-width:0;width:100%;background:#fcfdff;border:1.5px solid #b7cbdf;border-radius:10px;padding:10px;color:#17395b}
+textarea{resize:vertical;min-height:96px}
+button.primary{background:#143f6c;color:white;font-weight:800;border:1px solid #123960;padding:10px 17px;border-radius:10px}
+button.primary:hover{background:#215b90}
+button.primary:disabled{opacity:.55;cursor:not-allowed}
+.actions{display:flex;justify-content:flex-end;gap:10px;margin:12px 0 22px}
+.section-title{font-size:16px;color:#193b60;margin:22px 0 9px}
+.activity{border-left:2px solid #ccdbe8;margin:12px 0 0 8px;padding:0 0 0 21px;list-style:none;display:grid;gap:18px}
+.activity li{position:relative;overflow-wrap:anywhere}
+.activity li:before{content:"";position:absolute;left:-29px;top:5px;background:#3a83c0;border:3px solid white;border-radius:50%;width:13px;height:13px;box-shadow:0 0 0 1px #c6d6e8}
+.activity b{color:#183c64}
+.activity time{color:#708297;font-size:12px;display:block}
+.activity p{white-space:pre-wrap;margin:5px 0 0;font-size:13px;color:#374f6c}
+.notice{font-size:12px;color:#566d86;border-top:1px solid #dfebf6;margin-top:21px;padding-top:12px}
+.message{min-height:22px;font-size:13px;font-weight:700;color:#127458}
+.message.error{color:#b33145}
+.search{margin-bottom:13px}
+.empty{padding:18px;color:#60748a;background:#f3f7fc;border-radius:11px}
+@media(max-width:900px){.workspace{grid-template-columns:1fr}.case-list{max-height:300px}}
+@media(max-width:560px){.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.form-grid{grid-template-columns:1fr}.panel{padding:15px}header h1{font-size:22px}}
+</style>
+</head>
+<body>
+<header><div><small>⬡ WAZUH SOC LAB</small><h1>Incident case management</h1><small>Persistent investigations with SQLite audit history</small></div><span class="mode">● LOCAL SIMULATION • NOT LIVE WAZUH</span></header>
+<main>
+<section class="summary" id="stats" aria-label="Case metrics"></section>
+<div class="workspace">
+<section class="panel"><h2>Incident queue</h2><p class="sub">Select an attack scenario to review or update its case.</p><input class="search" id="search" aria-label="Search incidents" placeholder="Search incident IDs and names"><div class="case-list" id="cases"></div></section>
+<section class="panel" id="detail" aria-live="polite"><h2>Investigation</h2><p class="sub">Choose a case from the queue.</p></section>
+</div>
+<p class="notice">This app only accepts local connections at 127.0.0.1. All seeded incidents are simulated. Analyst changes persist in data/incidents.sqlite3 and are not transmitted to a Wazuh server. Do not expose this unauthenticated development app to the internet.</p>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+let cases=[],selected=null;
+const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
+const pill=(v)=>{const node=el('span',v,'pill '+v.toLowerCase().replace(/\s+/g,'-'));return node};
+function safeTime(v){try{return new Date(v).toLocaleString()}catch{return v}}
+async function api(url,options){const r=await fetch(url,options);let value=await r.json();if(!r.ok)throw Error(value.error||'Request failed');return value}
+function stats(){
+ let data=[['Total incidents',cases.length],['Open',cases.filter(c=>c.status==='Open').length],['Investigating',cases.filter(c=>c.status==='Investigating').length],['Resolved',cases.filter(c=>c.status==='Resolved').length]];
+ $('#stats').replaceChildren(...data.map(([label,value])=>{const s=el('div',undefined,'stat');s.append(el('strong',String(value)),el('span',label));return s}));
+}
+function renderQueue(){
+ const q=$('#search').value.toLowerCase().trim(), list=cases.filter(c=>(c.id+' '+c.title+' '+c.summary+' '+c.status).toLowerCase().includes(q));
+ const nodes=list.map(c=>{
+ const b=el('button',undefined,'case-button'+(selected===c.id?' active':''));b.type='button';b.setAttribute('aria-pressed',String(selected===c.id));
+ let top=el('div',undefined,'row');top.append(el('strong',c.id+' • '+c.title),pill(c.severity));
+ b.append(top,el('small',c.case_id+' · '+c.status+' · '+(c.assignee||'Unassigned')));
+ b.onclick=()=>selectCase(c.id);return b;
+ });
+ $('#cases').replaceChildren(...(nodes.length?nodes:[el('p','No cases match the search.','empty')]));
+}
+async function selectCase(id){
+ selected=id;renderQueue();
+ try{const c=await api('/api/cases/'+encodeURIComponent(id));if(selected===id)renderDetail(c)}
+ catch(e){$('#detail').replaceChildren(el('p',e.message,'message error'))}
+}
+function choiceSelect(options,current){
+ const s=el('select');for(const v of options){const o=el('option',v);o.value=v;s.append(o)}s.value=current;return s;
+}
+function field(label,control){const l=el('label');l.append(el('span',label),control);return l}
+function renderDetail(c){
+ const d=$('#detail');d.replaceChildren();
+ d.append(el('h2',c.id+' — '+c.title),el('p',c.summary,'sub'));
+ const line=el('div',undefined,'row');line.append(pill(c.status),pill(c.severity),el('small','Created '+safeTime(c.created_at)));d.append(line);
+ const status=choiceSelect(['Open','Investigating','Resolved'],c.status);
+ const severity=choiceSelect(['Low','Medium','High','Critical'],c.severity);
+ const assignee=el('input');assignee.value=c.assignee;assignee.maxLength=100;assignee.placeholder='Local analyst name';
+ const grid=el('div',undefined,'form-grid');grid.append(field('Status',status),field('Severity',severity),field('Assigned analyst',assignee));d.append(grid);
+ const message=el('div','', 'message');message.setAttribute('role','status');
+ const save=el('button','Save changes','primary');save.type='button';save.onclick=async()=>{save.disabled=true;try{await api('/api/cases/'+encodeURIComponent(c.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:status.value,severity:severity.value,assignee:assignee.value})});message.textContent='Changes saved to SQLite.';await refresh(c.id)}catch(e){message.classList.add('error');message.textContent=e.message}finally{save.disabled=false}};
+ const actions=el('div',undefined,'actions');actions.append(save);d.append(actions);
+ d.append(el('h3','Investigation notes','section-title'));
+ const note=el('textarea');note.placeholder='Record evidence, hypotheses, investigative actions and outcomes...';note.maxLength=4000;note.setAttribute('aria-label','New investigation note');d.append(note);
+ const add=el('button','Add note to case history','primary');add.type='button';add.onclick=async()=>{add.disabled=true;try{await api('/api/cases/'+encodeURIComponent(c.id)+'/notes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({note:note.value})});await refresh(c.id)}catch(e){message.classList.add('error');message.textContent=e.message}finally{add.disabled=false}};
+ const noteActions=el('div',undefined,'actions');noteActions.append(add);d.append(noteActions,message);
+ d.append(el('h3','Case activity history','section-title'));
+ const history=el('ol',undefined,'activity');
+ for(const a of c.activity){const item=el('li');item.append(el('b',a.action),el('time',safeTime(a.recorded_at)),el('p',a.detail));history.append(item)}
+ if(!c.activity.length)history.append(el('li','No actions recorded yet.'));
+ d.append(history);
+}
+async function refresh(id){
+ const data=await api('/api/cases');cases=data.cases||[];stats();renderQueue();if(id&&cases.some(c=>c.id===id))await selectCase(id);
+}
+$('#search').addEventListener('input',renderQueue);
+refresh().then(()=>{if(cases.length)selectCase(cases[0].id)}).catch(e=>$('#detail').replaceChildren(el('p','Cannot connect to local case server: '+e.message,'message error')));
+</script>
+</body></html>
