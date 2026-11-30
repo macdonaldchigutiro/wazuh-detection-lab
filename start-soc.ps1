@@ -14,27 +14,41 @@ $labFile = Join-Path $app "tools\lab.py"
 $base = "http://127.0.0.1:8765"
 
 function Find-Listener {
-    @(Get-NetTCPConnection -State Listen -LocalPort 8765 -ErrorAction SilentlyContinue |
-       Select-Object -ExpandProperty OwningProcess -Unique)
+    # A listener may briefly outlive a killed process in Windows' TCP table.
+    # Return actual connection objects so their owner can be rechecked.
+    @(Get-NetTCPConnection -State Listen -LocalPort 8765 -ErrorAction SilentlyContinue)
 }
 
 function Stop-CaseServer {
-    $pids = @(Find-Listener)
-    foreach ($id in $pids) {
-        $p = Get-CimInstance Win32_Process -Filter "ProcessId = $id" -ErrorAction Stop
-        if ($null -eq $p) { continue }
-        if ($p.Name -notin @("python.exe", "pythonw.exe") -or
-            $p.CommandLine -notmatch '(?i)case_server[.]py') {
-            throw "Port 8765 belongs to another program (PID $id, $($p.Name)). It will not be stopped."
+    # Retry until port is free. Do not terminate any unrelated process.
+    # Handles stale TCP entries and a second old SOC process taking the port.
+    for ($attempt = 0; $attempt -lt 60; $attempt++) {
+        $listeners = @(Find-Listener)
+        if ($listeners.Count -eq 0) {
+            Write-Host "Port 8765 is available."
+            return
         }
-        Write-Host "Stopping previous SOC case server (PID $id)..."
-        Stop-Process -Id $id -ErrorAction Stop
+        $activeOwners = @($listeners | Select-Object -ExpandProperty OwningProcess -Unique)
+        $staleOnly = $true
+        foreach ($ownerPid in $activeOwners) {
+            if (-not $ownerPid -or $ownerPid -le 0) { continue }
+            $proc = Get-CimInstance Win32_Process -Filter "ProcessId = $ownerPid" -ErrorAction SilentlyContinue
+            if ($null -eq $proc) { continue }
+            $staleOnly = $false
+            if ($proc.Name -notin @("python.exe", "pythonw.exe") -or
+                $proc.CommandLine -notmatch '(?i)case_server[.]py') {
+                throw "Port 8765 is held by $($proc.Name) PID $ownerPid. Refusing to stop unrelated software."
+            }
+            Write-Host "Stopping previous SOC case server (PID $ownerPid)..."
+            Stop-Process -Id $ownerPid -Force -ErrorAction SilentlyContinue
+        }
+        if ($staleOnly -and ($attempt % 10 -eq 0)) {
+            Write-Host "Waiting for Windows to release a stale port entry..."
+        }
+        Start-Sleep -Milliseconds 300
     }
-    for ($i=0; $i -lt 25; $i++) {
-        if (@(Find-Listener).Count -eq 0) { return }
-        Start-Sleep -Milliseconds 200
-    }
-    throw "Port 8765 is still busy. Check the server window and try again."
+    $details = @(Find-Listener | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort) owner PID $($_.OwningProcess)" })
+    throw "Port 8765 did not become available. Listeners: $($details -join '; '). Close extra SOC terminals and retry."
 }
 
 try {
