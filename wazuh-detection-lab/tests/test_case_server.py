@@ -67,17 +67,19 @@ class CaseServerTest(unittest.TestCase):
         incident_id = listing["cases"][0]["id"]
         self.assertEqual(listing["cases"][0]["severity"], "High")
         self.request("/api/cases/" + incident_id, "PATCH",
-                     {"status": "Investigating", "assignee": "Demo analyst"})
+                     {"status": "Triaged", "assignee": "Demo analyst"})
+        self.request("/api/cases/" + incident_id, "PATCH",
+                     {"status": "Investigating"})
         self.request("/api/cases/" + incident_id + "/notes", "POST",
                      {"note": "Examined synthetic authentication events."})
         updated = self.request("/api/cases/" + incident_id)
         self.assertEqual(updated["status"], "Investigating")
         self.assertEqual(updated["assignee"], "Demo analyst")
-        self.assertEqual(len(updated["activity"]), 2)
+        self.assertEqual(len(updated["activity"]), 3)
         mod.init_database()  # restart/init does not destroy existing data
         reloaded = self.request("/api/cases/" + incident_id)
         self.assertEqual(reloaded["status"], "Investigating")
-        self.assertEqual(len(reloaded["activity"]), 2)
+        self.assertEqual(len(reloaded["activity"]), 3)
 
 
     def test_cross_case_activity_filters_and_csv(self):
@@ -90,7 +92,7 @@ class CaseServerTest(unittest.TestCase):
                  "", "Another synthetic incident", mod.now(), mod.now()))
         first_id = "INC-0C03"
         self.request("/api/cases/" + first_id, "PATCH",
-                     {"status": "Investigating", "assignee": "Demo analyst"})
+                     {"status": "Triaged", "assignee": "Demo analyst"})
         self.request("/api/cases/INC-0C04/notes", "POST",
                      {"note": "Review correlated sign-in failures"})
         all_history = self.request("/api/activity")
@@ -100,7 +102,7 @@ class CaseServerTest(unittest.TestCase):
         self.assertEqual(len(self.request("/api/activity?assignee=Demo%20analyst")["entries"]), 1)
         self.assertEqual(len(self.request("/api/activity?search=correlated")["entries"]), 1)
         asc = self.request("/api/activity?sort=oldest")["entries"]
-        self.assertEqual(asc[0]["action"], "Updated")
+        self.assertEqual(asc[0]["action"], "Transition")
         with urlopen(self.base + "/api/activity.csv?action=Note", timeout=5) as reply:
             data = reply.read().decode("utf-8-sig")
             self.assertEqual(reply.headers.get_content_type(), "text/csv")
@@ -130,6 +132,70 @@ class CaseServerTest(unittest.TestCase):
         self.assertIn("Account login investigated", html)
         self.assertIn("SIMULATION ONLY", html)
         self.assertIn("INC-0C03", html)
+
+    def test_controlled_lifecycle_and_closure(self):
+        incident_id = "INC-0C03"
+        case = lambda: self.request("/api/cases/" + incident_id)
+        self.assertEqual(case()["status"], "New")
+        self.assertEqual(case()["priority"], "P2")
+        self.assertBadTransition(incident_id, {"status": "Resolved", "resolution_note": "Done"})
+        for status in ("Triaged", "Investigating", "Contained"):
+            self.request("/api/cases/" + incident_id, "PATCH", {"status": status})
+        self.assertBadTransition(incident_id, {"status": "Resolved"})
+        self.request("/api/cases/" + incident_id, "PATCH",
+                     {"status": "Resolved", "resolution_note": "Account credentials reset after controlled test."})
+        self.assertBadTransition(incident_id, {"status": "Closed"})
+        self.request("/api/cases/" + incident_id, "PATCH",
+                     {"status": "Closed", "closure_reason": "Verified controlled scenario, no outstanding work."})
+        self.assertBadTransition(incident_id, {"severity": "Low"})
+        self.assertBadTransition(incident_id, {"status": "Investigating"})
+        self.request("/api/cases/" + incident_id, "PATCH",
+                     {"status": "Investigating", "reopen_reason": "New validation evidence received."})
+        self.assertEqual(case()["status"], "Investigating")
+        self.assertEqual(case()["closure_reason"], "")
+        self.assertTrue(any(a["action"] == "Reopened" for a in case()["activity"]))
+        mod.init_database()
+        self.assertEqual(case()["priority"], "P2")
+
+    def assertBadTransition(self, incident_id, body):
+        with self.assertRaises(HTTPError) as error:
+            self.request("/api/cases/" + incident_id, "PATCH", body)
+        self.assertEqual(error.exception.code, 400)
+
+    def test_priority_validation_and_activity(self):
+        incident_id = "INC-0C03"
+        self.assertBadTransition(incident_id, {"priority": "P0"})
+        self.request("/api/cases/" + incident_id, "PATCH", {"priority": "P1"})
+        case = self.request("/api/cases/" + incident_id)
+        self.assertEqual(case["priority"], "P1")
+        self.assertEqual(case["activity"][0]["action"], "Updated")
+
+    def test_migrate_legacy_database_without_losing_history(self):
+        # Replace test DB with the pre-Phase-5 schema and verify in-place migration.
+        with mod.connect() as db:
+            db.execute("DROP TABLE activity")
+            db.execute("DROP TABLE incidents")
+            db.execute("""CREATE TABLE incidents (
+                id TEXT PRIMARY KEY, case_id TEXT NOT NULL UNIQUE, title TEXT NOT NULL,
+                severity TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'Open',
+                assignee TEXT NOT NULL DEFAULT '', summary TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL, updated_at TEXT NOT NULL)""")
+            db.execute("""CREATE TABLE activity (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, incident_id TEXT NOT NULL REFERENCES incidents(id),
+                action TEXT NOT NULL, detail TEXT NOT NULL, actor TEXT NOT NULL DEFAULT 'Local analyst',
+                recorded_at TEXT NOT NULL)""")
+            db.execute("""INSERT INTO incidents (id, case_id, title, severity, status, created_at, updated_at)
+                          VALUES ('INC-0C03', 'C03', 'Previous incident', 'High', 'Open',
+                                  '2026-01-01T00:00:00+00:00','2026-01-01T00:00:00+00:00')""")
+            db.execute("""INSERT INTO activity (incident_id, action, detail, recorded_at)
+                          VALUES ('INC-0C03','Note','Previously saved evidence','2026-01-01T00:00:00+00:00')""")
+        mod.init_database()
+        case = self.request("/api/cases/INC-0C03")
+        self.assertEqual(case["status"], "Open")
+        self.assertEqual(case["title"], "Previous incident")
+        self.assertEqual(case["priority"], "P2")
+        self.assertEqual(case["activity"][0]["detail"], "Previously saved evidence")
+        self.request("/api/cases/INC-0C03", "PATCH", {"status": "Triaged"})
 
     def test_invalid_status_rejected(self):
         incident_id = self.request("/api/cases")["cases"][0]["id"]
