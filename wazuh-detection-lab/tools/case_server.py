@@ -6,6 +6,7 @@ Only binds to 127.0.0.1; no authentication and NOT suitable for public hosting.
 from __future__ import annotations
 
 import csv
+from contextlib import contextmanager
 import io
 import json
 import re
@@ -41,13 +42,27 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+@contextmanager
 def connect():
+    """Open a transaction and always close its SQLite connection.
+
+    sqlite3.Connection.__exit__ commits/rolls back but does not close.
+    That leaves test databases locked on Windows until garbage collection.
+    """
     DB.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(DB, timeout=15)
-    db.row_factory = sqlite3.Row
-    db.execute("PRAGMA foreign_keys=ON")
-    db.execute("PRAGMA journal_mode=WAL")
-    return db
+    try:
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("PRAGMA journal_mode=WAL")
+        try:
+            yield db
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
+    finally:
+        db.close()
 
 
 def init_database():
