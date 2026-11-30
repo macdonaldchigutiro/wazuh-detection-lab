@@ -168,6 +168,32 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
  .evidence-fields{grid-template-columns:1fr;gap:4px}
  .evidence-fields dd{margin-bottom:8px}
 }
+
+/* Integrated persistent incident panel */
+#persistent-cases{border-top:3px solid #2d7190;scroll-margin-top:20px}
+#persistentCaseBody{min-width:0;overflow-wrap:anywhere}
+.incident-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:15px 0 20px}
+.incident-toolbar strong{display:block;color:#173b61;font-size:18px;font-weight:850}
+.incident-toolbar small{display:block;color:#64788e;font-size:12px;margin-top:5px}
+.incident-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.incident-fields label,.incident-note{display:grid;gap:7px;color:#395575;font-weight:800;font-size:13px}
+.incident-fields input,.incident-fields select,.incident-note textarea{width:100%;min-width:0;max-width:100%;padding:11px 12px;border:1.5px solid #b4c9df;border-radius:10px;background:#fff;color:#183654;font:inherit}
+.incident-note textarea{resize:vertical;line-height:1.6;min-height:90px;font-weight:400}
+.incident-actions{display:flex;justify-content:flex-end;align-items:center;gap:13px;flex-wrap:wrap;margin:12px 0 20px}
+.incident-actions button{background:#143f6b;border:1px solid #143f6b;border-radius:9px;color:white;padding:10px 15px;font-size:13px;font-weight:800}
+.incident-actions button:hover{background:#236292}
+.incident-actions button:disabled{opacity:.55;cursor:not-allowed}
+.incident-actions a{color:#14598c;font-size:13px;font-weight:750}
+.incident-message{min-height:18px;color:#15774c;font-size:12px;font-weight:700}
+.incident-message.error{color:#ba3546}
+.incident-history-heading{font-size:16px;color:#183b61;margin:14px 0}
+.incident-history{list-style:none;border-left:2px solid #cfdeed;padding:0 0 0 20px;margin:16px 0 0 9px}
+.incident-history li{position:relative;line-height:1.65;margin-bottom:19px;font-size:13px;overflow-wrap:anywhere}
+.incident-history li:before{content:"";position:absolute;left:-28px;top:5px;width:11px;height:11px;border-radius:50%;background:#3d84c2;border:2px solid white;box-shadow:0 0 0 1px #c8daeb}
+.incident-history strong{color:#163f66;font-size:13px}
+.incident-history time{display:block;color:#687e95;font-size:11px}
+.incident-history p{white-space:pre-wrap;margin:5px 0;color:#344d6a}
+@media(max-width:890px){.incident-fields{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -198,6 +224,7 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
   <div class="investigation-grid"><section class="card" id="detail" aria-live="polite"></section><section class="card"><h2>Alerts</h2><p class="sub">Level 7+ alerts from the selected version. Select one to investigate.</p><div class="alert-controls"><select id="alertFilter" aria-label="Filter alert severity"><option value="all">All alert severities</option><option value="high">High / Critical</option><option value="medium">Medium</option><option value="info">Informational</option></select><label><input type="checkbox" id="selectedOnly"> Selected case only</label></div><ul class="feed" id="feed"></ul></section></div>
  <section class="card" id="evidence-section"><div class="evidence-head"><div><h2>Event evidence <span class="evidence-badge">SYNTHETIC</span></h2><p class="sub">Inspect the underlying login events for the selected case. Select an event to view its raw fields.</p></div><select id="eventFilter" aria-label="Filter evidence events"><option value="all">All events</option><option value="alert">Alert-triggering events</option><option value="failure">Failed logins</option><option value="success">Successful logins</option><option value="mfa_push">MFA prompts</option></select></div><div class="evidence-grid"><div class="evidence-list" id="eventList" aria-label="Synthetic event list"></div><div class="evidence-detail" id="eventDetail" aria-live="polite"></div></div></section>
  </div>
+ <section class="card" id="persistent-cases"><div class="section-heading"><span>▣</span><h2>Incident case management</h2></div><p class="sub">Linked SQLite incident, analyst ownership, notes and audit history. Local simulation only.</p><div id="persistentCaseBody" aria-live="polite"><p class="view-note">Open this page using the local case server to load saved incidents.</p></div></section>
  <section class="card" id="frameworks-section"><h2>Frameworks and detection method</h2><p class="sub">How the simulation maps to security frameworks and Wazuh configuration.</p><div class="steps" id="steps"></div><div class="tech" id="att"></div></section>
  <section class="card" id="incident-section"><h2>Incident report: brute force against j.okafor</h2><p class="sub">Case C03; synthetic events. Full narrative in docs/incident-report.md.</p><ul class="story" id="story"></ul></section>
  <footer>Simulation only: alerts are produced by a Python rule emulator, not a live Wazuh manager. All users, IP addresses and events are synthetic. Validate rules with wazuh-logtest before real deployment.</footer>
@@ -303,10 +330,61 @@ $('#sidebarToggle').addEventListener('click',()=>{
 });
 if(saved('sidebar','expanded')==='collapsed'){$('.shell').classList.add('collapsed');$('#sidebarToggle').setAttribute('aria-expanded','false');$('#sidebarToggle').setAttribute('aria-label','Expand sidebar')}
 
+
+/* Integrated local SQLite incident workflow (same origin as case_server.py). */
+let persistentRequest=0;
+function incidentId(){return 'INC-'+String(sel).padStart(4,'0')}
+async function incidentRequest(url,options){
+ const response=await fetch(url,options);
+ const body=await response.json();
+ if(!response.ok)throw Error(body.error||'Incident request failed');
+ return body;
+}
+function incidentMessage(text,failed=false){const e=$('#incidentMessage');if(e){e.textContent=text;e.className='incident-message'+(failed?' error':'')}}
+function renderPersistentCase(c){
+ const root=$('#persistentCaseBody');
+ const opts=(values,current)=>values.map(v=>'<option value="'+esc(v)+'"'+(current===v?' selected':'')+'>'+esc(v)+'</option>').join('');
+ root.innerHTML='<div class="incident-toolbar"><div><strong>'+esc(c.id+' — '+c.title)+'</strong><small>'+esc(c.case_id)+' · Last updated '+esc(c.updated_at)+'</small></div><span class="pill '+(c.status==='Resolved'?'pass':'')+'">'+esc(c.status)+'</span></div>'
+  +'<div class="incident-fields"><label>Status<select id="incidentStatus">'+opts(['Open','Investigating','Resolved'],c.status)+'</select></label><label>Severity<select id="incidentSeverity">'+opts(['Low','Medium','High','Critical'],c.severity)+'</select></label><label>Assigned analyst<input id="incidentAssignee" maxlength="100" value="'+esc(c.assignee)+'" placeholder="Analyst name"></label></div>'
+  +'<div class="incident-actions"><button id="incidentSave" type="button">Save incident changes</button><a href="/" title="Open standalone case manager">Full case manager ↗</a></div>'
+  +'<label class="incident-note">New investigation note<textarea id="incidentNote" rows="3" maxlength="4000" placeholder="Document findings, evidence and decisions..."></textarea></label><div class="incident-actions"><button id="incidentAddNote" type="button">Add note to history</button></div>'
+  +'<p id="incidentMessage" class="incident-message" role="status"></p><h3 class="incident-history-heading">Activity history</h3><ol class="incident-history">'+(c.activity.length?c.activity.map(a=>'<li><strong>'+esc(a.action)+'</strong><time>'+esc(a.recorded_at)+'</time><p>'+esc(a.detail)+'</p></li>').join(''):'<li>No activity recorded yet.</li>')+'</ol>';
+ $('#incidentSave').onclick=async()=>{
+   const b=$('#incidentSave');b.disabled=true;
+   try{
+     await incidentRequest('/api/cases/'+encodeURIComponent(c.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:$('#incidentStatus').value,severity:$('#incidentSeverity').value,assignee:$('#incidentAssignee').value})});
+     await loadPersistentCase();
+   }catch(e){incidentMessage(e.message,true)}finally{b.disabled=false}
+ };
+ $('#incidentAddNote').onclick=async()=>{
+   const b=$('#incidentAddNote'), note=$('#incidentNote').value.trim();
+   if(!note)return incidentMessage('Enter a note first.',true);
+   b.disabled=true;
+   try{
+     await incidentRequest('/api/cases/'+encodeURIComponent(c.id)+'/notes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({note})});
+     await loadPersistentCase();
+   }catch(e){incidentMessage(e.message,true)}finally{b.disabled=false}
+ };
+}
+async function loadPersistentCase(){
+ const requestId=++persistentRequest;
+ const root=$('#persistentCaseBody');
+ if(location.protocol==='file:'){
+   root.innerHTML='<p class="view-note">To use saved SQLite incidents, open <b>http://127.0.0.1:8765/dashboard</b> while the case server is running. File preview still supports simulated detections.</p>';
+   return;
+ }
+ try{
+   const incident=await incidentRequest('/api/cases/'+encodeURIComponent(incidentId()));
+   if(requestId===persistentRequest)renderPersistentCase(incident);
+ }catch(e){
+   if(requestId===persistentRequest)root.innerHTML='<p class="view-note">No persistent incident for '+esc(sel)+'. Benign control cases are not assigned incidents, or the local case server is unavailable.</p>';
+ }
+}
+
 function pick(id,eventId){sel=id;remember('case',sel);selectedEventId=eventId||null;render();if(eventId)document.querySelector('#evidence-section').scrollIntoView({behavior:'smooth',block:'start'})}
-function render(){seg();kpis();lanes();detail();loadTriage();feed();frameworks();renderEvidence()}
+function render(){seg();kpis();lanes();detail();loadTriage();feed();frameworks();renderEvidence();loadPersistentCase()}
 $('#caseSearch').addEventListener('input',e=>{caseQuery=e.target.value;lanes()});$('#globalSearch').addEventListener('input',e=>{caseQuery=e.target.value;$('#caseSearch').value=caseQuery;lanes()});$('#caseFilter').addEventListener('change',e=>{caseFilter=e.target.value;lanes()});$('#sevFilter').addEventListener('change',e=>{severityFilter=e.target.value;lanes()});document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#globalSearch').focus()}});
-const scrollToTarget={overview:'#kpis',detections:'#detect-view',incidents:'#evidence-section',rules:'#frameworks-section',reports:'#incident-section',settings:'footer'};document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n===b));document.querySelector(scrollToTarget[b.dataset.view]).scrollIntoView({behavior:'smooth',block:'start'})}));
+const scrollToTarget={overview:'#kpis',detections:'#detect-view',incidents:'#persistent-cases',rules:'#frameworks-section',reports:'#incident-section',settings:'footer'};document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n===b));document.querySelector(scrollToTarget[b.dataset.view]).scrollIntoView({behavior:'smooth',block:'start'})}));
 if(D&&D.versions){render();story()}else document.querySelector('.content').insertAdjacentHTML('afterbegin','<p class="gap">No simulation data embedded. Run python tools/lab.py to generate dashboard/index.html.</p>');
 </script>
 </body>
