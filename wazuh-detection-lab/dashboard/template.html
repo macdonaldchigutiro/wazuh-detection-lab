@@ -250,6 +250,14 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 @media(max-width:1100px){.audit-filterbar{grid-template-columns:repeat(3,minmax(0,1fr))}.audit-search-label{grid-column:1 / -1}}
 @media(max-width:700px){.audit-filterbar{grid-template-columns:repeat(2,minmax(0,1fr))}.audit-search-label{grid-column:1 / -1}}
 @media(max-width:450px){.audit-filterbar{grid-template-columns:1fr}.audit-search-label{grid-column:auto}}
+
+/* Audit centre: compact notes and human-readable UTC timestamps */
+.audit-time time{display:inline-block;color:#1b4774;font-weight:750;font-size:12px;white-space:nowrap}
+.audit-expander{min-width:0;max-width:100%;font-size:12.5px}
+.audit-expander summary{cursor:pointer;line-height:1.55;list-style:disclosure-closed;color:#314e6d;overflow-wrap:anywhere}
+.audit-expander[open] summary{list-style:disclosure-open}
+.audit-expander summary span{font-size:11px;color:#145f99;font-weight:800;white-space:nowrap}
+.audit-expander p{white-space:pre-wrap;line-height:1.65;padding:12px;background:#f0f6fc;border:1px solid #d6e3f2;border-radius:8px;color:#263e5a;margin:9px 0 0}
 </style>
 </head>
 <body>
@@ -460,6 +468,12 @@ async function loadPersistentCase(){
 
 
 /* All-case audit log: query and export the same filtered SQLite rows. */
+function formatAuditTime(value){
+ const date=new Date(value);
+ if(Number.isNaN(date.getTime()))return esc(value);
+ return '<time datetime="'+esc(value)+'" title="'+esc(value)+'">'+new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(date)+' UTC</time>';
+}
+
 let auditReq=0,auditReady=false,auditTimer=null;
 const auditControls=['auditSearch','auditCase','auditAssignee','auditAction','auditFrom','auditTo','auditSort'];
 function auditParams(){
@@ -496,7 +510,11 @@ async function refreshAudit(){
    if(req!==auditReq)return;
    const rows=data.entries||[];
    $('#auditCount').textContent=rows.length+' recorded action'+(rows.length===1?'':'s');
-   $('#auditRows').innerHTML=rows.length?rows.map(a=>'<tr><td class="audit-time">'+esc(a.recorded_at)+'</td><td><strong>'+esc(a.incident_id)+'</strong><small>'+esc(a.incident_title)+'</small></td><td><span class="audit-action">'+esc(a.action)+'</span></td><td>'+esc(a.actor)+'</td><td class="audit-detail">'+esc(a.detail)+'</td><td><button class="audit-open" data-case="'+esc(a.case_id)+'" type="button">Open case</button></td></tr>').join(''):'<tr><td colspan="6" class="audit-empty">No activity matches these filters.</td></tr>';
+   $('#auditRows').innerHTML=rows.length?rows.map(a=>{
+     const detail=String(a.detail||''), long=detail.length>110||detail.includes('\\n');
+     const note=long?'<details class="audit-expander"><summary>'+esc(detail.slice(0,110).replace(/\\s+/g,' '))+'… <span>Read more</span></summary><p>'+esc(detail)+'</p></details>':esc(detail);
+     return '<tr><td class="audit-time">'+formatAuditTime(a.recorded_at)+'</td><td><strong>'+esc(a.incident_id)+'</strong><small>'+esc(a.incident_title)+'</small></td><td><span class="audit-action">'+esc(a.action)+'</span></td><td>'+esc(a.actor)+'</td><td class="audit-detail">'+note+'</td><td><button class="audit-open" data-case="'+esc(a.case_id)+'" type="button">Open case</button></td></tr>';
+   }).join(''):'<tr><td colspan="6" class="audit-empty">No activity matches these filters.</td></tr>';
    $('#auditRows').querySelectorAll('button[data-case]').forEach(b=>b.onclick=()=>{
      sel=b.dataset.case;remember('case',sel);selectedEventId=null;render();
      document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n.dataset.view==='cases'));
