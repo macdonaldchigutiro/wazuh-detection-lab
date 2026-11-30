@@ -264,6 +264,21 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 .incident-workflow{padding:13px 15px;border:1px solid #c7dceb;background:#f1f8fc;border-radius:11px;margin:12px 0 18px;color:#294e74}
 .incident-workflow strong{font-size:13px;color:#16416d}
 .incident-workflow p{font-size:12px;margin:4px 0 0;line-height:1.6}
+
+/* Phase 6 evidence registry */
+.evidence-panel{border:1px solid #bfd4e6;background:#f7fbff;border-radius:14px;padding:18px;margin:22px 0}
+.evidence-panel h3{margin:0 0 8px;color:#17466e;font-size:17px}.evidence-panel h3 small{font-size:11px;font-weight:600;color:#7389a0}
+.evidence-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin:15px 0}
+.evidence-form label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:#31516f}
+.evidence-form input,.evidence-form select{min-width:0;width:100%;padding:10px;border:1.5px solid #b8cce1;border-radius:9px;font:inherit;background:white;color:#173754}
+.evidence-panel input[type=file]{padding:10px;background:white;border:1px dashed #8baac7;border-radius:10px;max-width:100%}
+.evidence-records{display:grid;gap:12px;margin-top:12px}
+.evidence-item{background:white;border:1px solid #ccdae9;border-radius:11px;padding:13px;overflow-wrap:anywhere}
+.evidence-item small{display:block;margin:5px 0;color:#6c8198;font-size:11px}
+.evidence-item code{font-size:10px;word-break:break-all}
+.evidence-item p{font-size:12px;color:#47617b;margin:7px 0}
+.evidence-verify{font-size:12px;font-weight:800;padding:8px 10px;border-radius:8px;margin:7px 0 0!important}
+.evidence-verify.pass{background:#e5f6f0;color:#12684b}.evidence-verify.fail{background:#ffeaeb;color:#ac2b46}
 </style>
 </head>
 <body>
@@ -442,6 +457,11 @@ function renderPersistentCase(c){
   +'<div class="incident-actions"><button id="incidentSave" type="button">Save incident changes</button><a target="_blank" rel="noopener" href="/reports/'+encodeURIComponent(c.id)+'" title="Printable incident report">Print / Save PDF report ↗</a><a href="/" title="Open standalone case manager">Full case manager ↗</a></div>'
   +'<p id="incidentMessage" class="incident-message" role="alert" aria-live="assertive"></p>'
   +'<label class="incident-note">New investigation note<textarea id="incidentNote" rows="3" maxlength="4000" placeholder="Document findings, evidence and decisions..."></textarea></label><div class="incident-actions"><button id="incidentAddNote" type="button">Add note to history</button></div>'
+  +'<section class="evidence-panel"><h3>Evidence Management <small>Local simulation · SHA-256</small></h3><p class="view-note">Register an authentication log, JSON event, investigation text or small evidence file. Records are append-only through this application. Hash verification detects accidental changes, not deliberate database tampering.</p>'
+  +'<div class="evidence-form"><label>Evidence type<select id="evidenceKind">'+opts(['Log','JSON','Text','File'],'Log')+'</select></label><label>Evidence name<input id="evidenceName" maxlength="120" placeholder="auth-failures.log"></label><label>Source IP (optional)<input id="evidenceIp" placeholder="192.0.2.41"></label><label>Event ID (optional)<input id="evidenceEvent" maxlength="120" placeholder="signin-0095"></label><label>Captured at (optional)<input id="evidenceCaptured" placeholder="2026-11-30T21:30:00+00:00"></label><label>Summary<input id="evidenceDescription" maxlength="1500" placeholder="Authentication failures reviewed"></label></div>'
+  +'<label class="incident-note">Log / JSON / text contents<textarea id="evidenceContent" rows="5" placeholder="Paste a simulated event or short log entry (up to 256 KiB)"></textarea></label>'
+  +'<label class="incident-note">Or attach a local file (max 256 KiB)<input type="file" id="evidenceFile"></label><div class="incident-actions"><button type="button" id="evidenceAdd">Register evidence</button></div><p id="evidenceMessage" class="incident-message" role="status" aria-live="polite"></p>'
+  +'<div id="evidenceRecords" class="evidence-records">Loading evidence…</div></section>'
   +'<h3 id="activity-history" class="incident-history-heading">Activity History</h3><ol class="incident-history">'+(c.activity.length?c.activity.map(a=>'<li><strong>'+esc(a.action)+'</strong><time>'+esc(a.recorded_at)+'</time><p>'+esc(a.detail)+'</p></li>').join(''):'<li>No activity recorded yet.</li>')+'</ol>';
  $('#incidentSave').onclick=async()=>{
    const b=$('#incidentSave');b.disabled=true;
@@ -451,6 +471,28 @@ function renderPersistentCase(c){
      if(auditReady)await refreshAudit();
    }catch(e){incidentMessage(e.message,true)}finally{b.disabled=false}
  };
+ $('#evidenceAdd').onclick=async()=>{
+  const button=$('#evidenceAdd'), msg=$('#evidenceMessage');
+  const file=$('#evidenceFile').files[0], name=$('#evidenceName').value.trim();
+  if(!name){msg.textContent='Evidence name is required.';msg.className='incident-message error';return}
+  button.disabled=true;msg.textContent='Saving evidence…';msg.className='incident-message';
+  try{
+    const body={kind:$('#evidenceKind').value,filename:name,source_ip:$('#evidenceIp').value.trim(),event_id:$('#evidenceEvent').value.trim(),
+      captured_at:$('#evidenceCaptured').value.trim(),description:$('#evidenceDescription').value.trim()};
+    if(file){
+      if(file.size>262144)throw Error('File is larger than 256 KiB');
+      const b64=await new Promise((resolve,reject)=>{
+       const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('Unable to read file'));reader.readAsDataURL(file)
+      });
+      body.content_base64=b64;
+    }else{body.content=$('#evidenceContent').value}
+    await incidentRequest('/api/cases/'+encodeURIComponent(c.id)+'/evidence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    await loadPersistentCase();if(auditReady)await refreshAudit();
+    const success=$('#evidenceMessage');if(success){success.textContent='Evidence registered successfully. Verify it below.';success.className='incident-message success'}
+  }catch(err){msg.textContent='Evidence not saved: '+err.message;msg.className='incident-message error';msg.scrollIntoView({block:'center'})}
+  finally{button.disabled=false}
+ };
+ loadCaseEvidence(c.id);
  $('#incidentAddNote').onclick=async()=>{
    const b=$('#incidentAddNote'), note=$('#incidentNote').value.trim();
    if(!note)return incidentMessage('Enter a note first.',true);
@@ -461,6 +503,21 @@ function renderPersistentCase(c){
      if(auditReady)await refreshAudit();
    }catch(e){incidentMessage(e.message,true)}finally{b.disabled=false}
  };
+}
+async function loadCaseEvidence(incidentId){
+ const holder=$('#evidenceRecords');if(!holder)return;
+ try{
+  const result=await incidentRequest('/api/cases/'+encodeURIComponent(incidentId)+'/evidence');
+  const records=result.evidence||[];
+  holder.innerHTML=records.length?records.map(e=>'<article class="evidence-item"><div><strong>#'+e.id+' · '+esc(e.filename)+'</strong><small>'+esc(e.kind)+' · '+e.byte_size+' bytes · '+esc(e.created_at)+'</small><small>Source IP: '+esc(e.source_ip||'Not recorded')+' · Event ID: '+esc(e.event_id||'Not recorded')+'</small><small>SHA-256 <code>'+esc(e.sha256)+'</code></small><p>'+esc(e.description||'No description')+'</p></div><div class="incident-actions"><button type="button" data-verify-evidence="'+e.id+'">Verify SHA-256</button><a href="/api/cases/'+encodeURIComponent(incidentId)+'/evidence/'+e.id+'/download">Download bytes</a></div><p class="evidence-verify" id="evidenceVerify'+e.id+'"></p></article>').join(''):'<p class="view-note">No evidence registered yet.</p>';
+  holder.querySelectorAll('[data-verify-evidence]').forEach(btn=>btn.onclick=async()=>{
+   const eid=btn.dataset.verifyEvidence, out=$('#evidenceVerify'+eid);btn.disabled=true;
+   try{const result=await incidentRequest('/api/cases/'+encodeURIComponent(incidentId)+'/evidence/'+eid+'/verify');
+    out.textContent=result.verified?'VERIFIED — stored bytes match SHA-256 and recorded size.':'INTEGRITY MISMATCH — recorded content differs from the original fingerprint.';
+    out.className='evidence-verify '+(result.verified?'pass':'fail');
+   }catch(err){out.textContent=err.message;out.className='evidence-verify fail'}finally{btn.disabled=false}
+  });
+ }catch(err){holder.textContent='Unable to load evidence: '+err.message}
 }
 async function loadPersistentCase(){
  const requestId=++persistentRequest;
