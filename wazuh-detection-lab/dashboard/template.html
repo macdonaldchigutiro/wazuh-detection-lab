@@ -429,6 +429,7 @@ function renderPersistentCase(c){
    try{
      await incidentRequest('/api/cases/'+encodeURIComponent(c.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:$('#incidentStatus').value,severity:$('#incidentSeverity').value,assignee:$('#incidentAssignee').value})});
      await loadPersistentCase();
+     if(auditReady)await refreshAudit();
    }catch(e){incidentMessage(e.message,true)}finally{b.disabled=false}
  };
  $('#incidentAddNote').onclick=async()=>{
@@ -438,6 +439,7 @@ function renderPersistentCase(c){
    try{
      await incidentRequest('/api/cases/'+encodeURIComponent(c.id)+'/notes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({note})});
      await loadPersistentCase();
+     if(auditReady)await refreshAudit();
    }catch(e){incidentMessage(e.message,true)}finally{b.disabled=false}
  };
 }
