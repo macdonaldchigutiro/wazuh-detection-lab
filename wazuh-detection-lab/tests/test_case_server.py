@@ -152,7 +152,11 @@ class CaseServerTest(unittest.TestCase):
         self.request("/api/cases/" + incident_id, "PATCH",
                      {"status": "Investigating", "reopen_reason": "New validation evidence received."})
         self.assertEqual(case()["status"], "Investigating")
-        self.assertEqual(case()["closure_reason"], "")
+        self.assertEqual(case()["closure_reason"], "Verified controlled scenario, no outstanding work.")
+        self.assertEqual(case()["reopen_reason"], "New validation evidence received.")
+        mod.init_database()
+        self.assertEqual(case()["closure_reason"], "Verified controlled scenario, no outstanding work.")
+        self.assertEqual(case()["reopen_reason"], "New validation evidence received.")
         self.assertTrue(any(a["action"] == "Reopened" for a in case()["activity"]))
         mod.init_database()
         self.assertEqual(case()["priority"], "P2")
@@ -161,6 +165,22 @@ class CaseServerTest(unittest.TestCase):
         with self.assertRaises(HTTPError) as error:
             self.request("/api/cases/" + incident_id, "PATCH", body)
         self.assertEqual(error.exception.code, 400)
+
+    def test_recover_prior_erased_closure_from_audit(self):
+        incident_id = "INC-0C03"
+        with mod.connect() as db:
+            db.execute("UPDATE incidents SET status='Investigating', closure_reason='', reopen_reason='' WHERE id=?",
+                       (incident_id,))
+            db.execute("""INSERT INTO activity (incident_id, action, detail, recorded_at)
+                VALUES (?, 'Closed', 'status: Resolved → Closed; closure_reason:  → Completed simulation successfully.', ?)""",
+                (incident_id, mod.now()))
+            db.execute("""INSERT INTO activity (incident_id, action, detail, recorded_at)
+                VALUES (?, 'Reopened', 'status: Closed → Investigating; closure_reason: Completed simulation successfully. → ; Reopen reason: Further review required.', ?)""",
+                (incident_id, mod.now()))
+        mod.init_database()
+        case = self.request("/api/cases/" + incident_id)
+        self.assertEqual(case["closure_reason"], "Completed simulation successfully.")
+        self.assertEqual(case["reopen_reason"], "Further review required.")
 
     def test_priority_validation_and_activity(self):
         incident_id = "INC-0C03"
