@@ -184,7 +184,7 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 .incident-actions button:hover{background:#236292}
 .incident-actions button:disabled{opacity:.55;cursor:not-allowed}
 .incident-actions a{color:#14598c;font-size:13px;font-weight:750}
-.incident-message{min-height:18px;color:#15774c;font-size:12px;font-weight:700}
+.incident-message{min-height:18px;color:#15774c;font-size:13px;font-weight:750;line-height:1.55}.incident-message:not(:empty){border:1px solid #bce1ca;background:#effaf3;padding:12px 14px;border-radius:10px;margin:0 0 16px}.incident-message.error:not(:empty){background:#fff0f2;border:1.5px solid #e4a3ae;color:#9c263b}
 .incident-message.error{color:#ba3546}
 .incident-history-heading{font-size:16px;color:#183b61;margin:14px 0;scroll-margin-top:24px}
 .incident-history{list-style:none;border-left:2px solid #cfdeed;padding:0 0 0 20px;margin:16px 0 0 9px}
@@ -429,7 +429,7 @@ async function incidentRequest(url,options){
  if(!response.ok)throw Error(body.error||'Incident request failed');
  return body;
 }
-function incidentMessage(text,failed=false){const e=$('#incidentMessage');if(e){e.textContent=text;e.className='incident-message'+(failed?' error':'')}}
+function incidentMessage(text,failed=false){const e=$('#incidentMessage');if(e){e.textContent=(failed?'Save failed: ':'')+text;e.className='incident-message'+(failed?' error':' success');if(failed){e.scrollIntoView({behavior:'smooth',block:'center'});e.setAttribute('tabindex','-1');e.focus({preventScroll:true})}}}
 const nextStates={New:['Triaged'],Open:['Triaged'],Triaged:['Investigating'],Investigating:['Contained'],Contained:['Resolved'],Resolved:['Closed','Investigating'],Closed:['Investigating']};
 function allowedNextStatuses(status){return [status,...(nextStates[status]||[])].filter((v,i,a)=>a.indexOf(v)===i)}
 function renderPersistentCase(c){
@@ -440,8 +440,9 @@ function renderPersistentCase(c){
   +'<div class="incident-workflow"><strong>Response workflow</strong><p>New → Triaged → Investigating → Contained → Resolved → Closed. Existing Open cases enter at Triaged. Resolution requires notes; closure requires a reason. Reopening requires justification.</p></div>'
   +'<div class="incident-fields"><label>Resolution notes<textarea id="incidentResolution" maxlength="4000" rows="3" placeholder="Document findings and remediation...">'+esc(c.resolution_note||'')+'</textarea></label><label>Closure reason<textarea id="incidentClosure" maxlength="4000" rows="3" placeholder="Required when closing an incident...">'+esc(c.closure_reason||'')+'</textarea></label><label>Reopen reason<textarea id="incidentReopen" maxlength="4000" rows="3" placeholder="Required when reopening a resolved or closed case..."></textarea></label></div>'
   +'<div class="incident-actions"><button id="incidentSave" type="button">Save incident changes</button><a target="_blank" rel="noopener" href="/reports/'+encodeURIComponent(c.id)+'" title="Printable incident report">Print / Save PDF report ↗</a><a href="/" title="Open standalone case manager">Full case manager ↗</a></div>'
+  +'<p id="incidentMessage" class="incident-message" role="alert" aria-live="assertive"></p>'
   +'<label class="incident-note">New investigation note<textarea id="incidentNote" rows="3" maxlength="4000" placeholder="Document findings, evidence and decisions..."></textarea></label><div class="incident-actions"><button id="incidentAddNote" type="button">Add note to history</button></div>'
-  +'<p id="incidentMessage" class="incident-message" role="status"></p><h3 id="activity-history" class="incident-history-heading">Activity History</h3><ol class="incident-history">'+(c.activity.length?c.activity.map(a=>'<li><strong>'+esc(a.action)+'</strong><time>'+esc(a.recorded_at)+'</time><p>'+esc(a.detail)+'</p></li>').join(''):'<li>No activity recorded yet.</li>')+'</ol>';
+  +'<h3 id="activity-history" class="incident-history-heading">Activity History</h3><ol class="incident-history">'+(c.activity.length?c.activity.map(a=>'<li><strong>'+esc(a.action)+'</strong><time>'+esc(a.recorded_at)+'</time><p>'+esc(a.detail)+'</p></li>').join(''):'<li>No activity recorded yet.</li>')+'</ol>';
  $('#incidentSave').onclick=async()=>{
    const b=$('#incidentSave');b.disabled=true;
    try{
