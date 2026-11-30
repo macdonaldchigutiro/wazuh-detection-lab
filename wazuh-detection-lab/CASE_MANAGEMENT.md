@@ -113,3 +113,13 @@ To stop the local server without deleting the database:
 ~~~
 
 This replaces the previous repeated manual PID lookup, Stop-Process, generator, start-server and browser-test workflow. It is local development tooling only; do not expose the unauthenticated server publicly.
+
+## Phase 4: Print-ready incident reports (PDF via browser)
+
+From the unified dashboard, open **Case Management** for a malicious simulated case and select **Print / Save PDF report**. The new report window combines the latest SQLite case fields, v2 simulation detections, MITRE mappings and recorded investigation notes. Choose **Print / Save as PDF**, and in the browser print dialog choose **Save as PDF** / **Microsoft Print to PDF**.
+
+The report route is **GET /reports/<incident_id>** (for example, `/reports/INC-0C03`). It is available only through the local case server, not through the static dashboard file. No additional PDF dependencies are required.
+
+These reports are **simulation evidence, not actual live-Wazuh incidents**. The printable view reads the existing database and does not mutate or erase cases. The report is generated on demand, so it reflects saved updates at the time it is opened. CSV export remains available separately in Activity History.
+
+Activity History now formats timestamps for people (UTC) and collapses long notes with **Read more**.
