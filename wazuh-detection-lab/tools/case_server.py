@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 from report_view import render_report
+from evidence_store import initialize as init_evidence, prepare as prepare_evidence, register as register_evidence, list_for_case as list_evidence, get_record as get_evidence, public_record as evidence_public, verify as verify_evidence
 
 ROOT = Path(__file__).resolve().parents[1]
 DB = ROOT / "data" / "incidents.sqlite3"
@@ -76,6 +77,7 @@ def init_database():
           recorded_at TEXT NOT NULL
         );
         """)
+        init_evidence(db)
         # Add fields without dropping or recreating existing incident/activity rows.
         existing = {r["name"] for r in db.execute("PRAGMA table_info(incidents)")}
         new_columns = {
@@ -147,6 +149,7 @@ def details(db, incident_id):
     if row is None:
         return None
     obj = dict(row)
+    obj["evidence_count"] = db.execute("SELECT COUNT(*) FROM evidence WHERE incident_id=?", (incident_id,)).fetchone()[0]
     obj["activity"] = [dict(r) for r in db.execute(
         "SELECT id, action, detail, actor, recorded_at FROM activity "
         "WHERE incident_id=? ORDER BY id DESC", (incident_id,))]
@@ -302,6 +305,31 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
             return self.wfile.write(payload)
+        parts = route.strip("/").split("/")
+        if len(parts) >= 4 and parts[:2] == ["api", "cases"] and parts[3] == "evidence":
+            incident_id = parts[2]
+            with connect() as db:
+                if db.execute("SELECT 1 FROM incidents WHERE id=?", (incident_id,)).fetchone() is None:
+                    return self.send_json({"error": "Case not found"}, 404)
+                if len(parts) == 4:
+                    return self.send_json({"evidence": list_evidence(db, incident_id), "mode": "local-simulation"})
+                if len(parts) == 6 and parts[4].isdigit():
+                    row = get_evidence(db, incident_id, int(parts[4]))
+                    if row is None:
+                        return self.send_json({"error": "Evidence not found"}, 404)
+                    if parts[5] == "verify":
+                        return self.send_json(verify_evidence(row))
+                    if parts[5] == "download":
+                        payload = bytes(row["payload"])
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/octet-stream")
+                        self.send_header("Content-Disposition", "attachment; filename=evidence-" + str(row["id"]) + ".bin")
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        self.send_header("Content-Length", str(len(payload)))
+                        self.end_headers()
+                        return self.wfile.write(payload)
+            return self.send_json({"error": "Not found"}, 404)
         with connect() as db:
             if route == "/api/cases":
                 cases = [dict(row) for row in db.execute(
@@ -312,10 +340,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(result if result else {"error": "Case not found"}, 200 if result else 404)
         self.send_json({"error": "Not found"}, 404)
 
-    def read_body(self):
+    def read_body(self, max_size=16384):
         size = int(self.headers.get("Content-Length", "0"))
-        if not 0 < size <= 16384:
-            raise ValueError("JSON body must be 1–16384 bytes")
+        if not 0 < size <= max_size:
+            raise ValueError("JSON body exceeds allowed size")
         body = json.loads(self.rfile.read(size).decode("utf-8"))
         if not isinstance(body, dict):
             raise ValueError("Expected a JSON object")
@@ -412,6 +440,36 @@ class Handler(BaseHTTPRequestHandler):
         self.change(note=False)
 
     def do_POST(self):
+        route = urlparse(self.path).path
+        parts = route.strip("/").split("/")
+        if len(parts) == 4 and parts[:2] == ["api", "cases"] and parts[3] == "evidence":
+            incident_id = parts[2]
+            try:
+                body = self.read_body(max_size=400000)
+                item = prepare_evidence(body)
+                with connect() as db:
+                    row = db.execute("SELECT status FROM incidents WHERE id=?", (incident_id,)).fetchone()
+                    if row is None:
+                        return self.send_json({"error": "Case not found"}, 404)
+                    if row["status"] == "Closed":
+                        raise ValueError("Closed cases must be reopened before adding evidence")
+                    evidence_id = register_evidence(db, incident_id, item)
+                    timestamp = now()
+                    desc = ("Evidence #" + str(evidence_id) + ": " + item["filename"] +
+                            " (" + item["kind"] + ", " + str(item["byte_size"]) +
+                            " bytes); SHA-256 " + item["sha256"] +
+                            ("; Event ID " + item["event_id"] if item["event_id"] else "") +
+                            ("; Source IP " + item["source_ip"] if item["source_ip"] else ""))
+                    db.execute("""INSERT INTO activity (incident_id, action, detail, recorded_at)
+                                  VALUES (?, 'Evidence added', ?, ?)""",
+                               (incident_id, desc, timestamp))
+                    db.execute("UPDATE incidents SET updated_at=? WHERE id=?", (timestamp, incident_id))
+                    evidence = get_evidence(db, incident_id, evidence_id)
+                return self.send_json({"evidence": evidence_public(evidence)}, 201)
+            except (ValueError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+                return self.send_json({"error": str(exc)}, 400)
+            except sqlite3.Error:
+                return self.send_json({"error": "Evidence storage failed"}, 500)
         self.change(note=True)
 
     def log_message(self, fmt, *args):
