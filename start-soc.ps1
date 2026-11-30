@@ -11,6 +11,8 @@ $root = $PSScriptRoot
 $app = Join-Path $root "wazuh-detection-lab"
 $serverFile = Join-Path $app "tools\case_server.py"
 $labFile = Join-Path $app "tools\lab.py"
+$templateFile = Join-Path $app "dashboard\template.html"
+$generatedFile = Join-Path $app "dashboard\index.html"
 $base = "http://127.0.0.1:8765"
 
 function Find-Listener {
@@ -69,11 +71,30 @@ try {
         throw "Your local case_server.py is outdated. Run git pull from the repository root before launching."
     }
 
+    if (-not (Test-Path -LiteralPath $templateFile)) { throw "Dashboard template missing: $templateFile" }
+    $template = Get-Content -LiteralPath $templateFile -Raw -Encoding UTF8
+    $requiredFeatures = @('formatAuditTime(', 'audit-expander', 'Print / Save PDF report')
+    foreach ($feature in $requiredFeatures) {
+        if (-not $template.Contains($feature)) {
+            throw "Your dashboard template is outdated (missing $feature). Run git pull --ff-only origin main from the outer project folder."
+        }
+    }
+    $reportFile = Join-Path $app "tools\report_view.py"
+    if (-not (Test-Path -LiteralPath $reportFile)) {
+        throw "PDF report module is missing. Run git pull --ff-only origin main from the outer project folder."
+    }
     $python = (Get-Command python -ErrorAction Stop).Source
     Write-Host "Generating the latest dashboard with $python..."
     & $python -X utf8 $labFile
     if ($LASTEXITCODE -ne 0) {
         throw "Simulation generation failed (exit $LASTEXITCODE). Server was not launched."
+    }
+
+    $generated = Get-Content -LiteralPath $generatedFile -Raw -Encoding UTF8
+    foreach ($feature in $requiredFeatures) {
+        if (-not $generated.Contains($feature)) {
+            throw "Generated dashboard is outdated (missing $feature). Check whether lab.py uses the expected template."
+        }
     }
 
     Write-Host "Starting the current case server..."
@@ -88,7 +109,9 @@ try {
             $data = Invoke-RestMethod -Uri "$base/api/activity" -TimeoutSec 2 -ErrorAction Stop
             $dashboard = Invoke-WebRequest -Uri "$base/dashboard" -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
             if ($null -ne $data.entries -and $dashboard.StatusCode -eq 200 -and
-                $dashboard.Content -match '<html') {
+                $dashboard.Content -match '<html' -and
+                $dashboard.Content.Contains('formatAuditTime(') -and
+                $dashboard.Content.Contains('Print / Save PDF report')) {
                 $ok = $true
                 break
             }
@@ -110,6 +133,7 @@ try {
     Write-Host "SOC SYSTEM READY" -ForegroundColor Green
     Write-Host "Verified dashboard: $base/dashboard"
     Write-Host "Verified Activity History API: $base/api/activity"
+    Write-Host "Verified dashboard features: human-friendly UTC dates, expandable notes, PDF report link"
     Write-Host "Saved case manager: $base/"
     Write-Host "New server PID: $($process.Id)"
     Write-Host "To stop later: .\start-soc.ps1 -Stop"
