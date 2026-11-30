@@ -22,7 +22,17 @@ RESULTS = ROOT / "data" / "results.json"
 HTML = ROOT / "dashboard" / "case_manager.html"
 SOC_HTML = ROOT / "dashboard" / "index.html"
 PORT = 8765
-STATUSES = {"Open", "Investigating", "Resolved"}
+STATUSES = {"New", "Open", "Triaged", "Investigating", "Contained", "Resolved", "Closed"}
+PRIORITIES = {"P1", "P2", "P3", "P4"}
+TRANSITIONS = {
+    "New": {"Triaged"},
+    "Open": {"Triaged"},  # Legacy status: keep saved cases intact
+    "Triaged": {"Investigating"},
+    "Investigating": {"Contained"},
+    "Contained": {"Resolved"},
+    "Resolved": {"Closed", "Investigating"},
+    "Closed": {"Investigating"},  # Controlled reopen with reason
+}
 SEVERITIES = {"Low", "Medium", "High", "Critical"}
 
 
@@ -51,7 +61,10 @@ def init_database():
           assignee TEXT NOT NULL DEFAULT '',
           summary TEXT NOT NULL DEFAULT '',
           created_at TEXT NOT NULL,
-          updated_at TEXT NOT NULL
+          updated_at TEXT NOT NULL,
+          priority TEXT NOT NULL DEFAULT 'P3',
+          resolution_note TEXT NOT NULL DEFAULT '',
+          closure_reason TEXT NOT NULL DEFAULT ''
         );
         CREATE TABLE IF NOT EXISTS activity (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -62,6 +75,22 @@ def init_database():
           recorded_at TEXT NOT NULL
         );
         """)
+        # Add fields without dropping or recreating existing incident/activity rows.
+        existing = {r["name"] for r in db.execute("PRAGMA table_info(incidents)")}
+        new_columns = {
+            "priority": "TEXT NOT NULL DEFAULT 'P3'",
+            "resolution_note": "TEXT NOT NULL DEFAULT ''",
+            "closure_reason": "TEXT NOT NULL DEFAULT ''",
+        }
+        for column, definition in new_columns.items():
+            if column not in existing:
+                db.execute(f"ALTER TABLE incidents ADD COLUMN {column} {definition}")
+                if column == "priority":
+                    db.execute("""UPDATE incidents SET priority = CASE
+                        WHEN severity = 'Critical' THEN 'P1'
+                        WHEN severity = 'High' THEN 'P2'
+                        WHEN severity = 'Medium' THEN 'P3'
+                        ELSE 'P4' END""")
         if not RESULTS.exists():
             return
         data = json.loads(RESULTS.read_text(encoding="utf-8"))
@@ -75,10 +104,11 @@ def init_database():
             severity = "Critical" if level >= 15 else "High" if level >= 12 else "Medium" if level >= 10 else "Low"
             when = now()
             db.execute("""INSERT OR IGNORE INTO incidents
-                (id, case_id, title, severity, summary, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (id, case_id, title, severity, summary, created_at, updated_at, status, priority)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (incident_id, case["id"], str(case.get("name", "")),
-                 severity, str(case.get("desc", "")), when, when))
+                 severity, str(case.get("desc", "")), when, when, "New",
+                 {"Critical":"P1", "High":"P2", "Medium":"P3", "Low":"P4"}[severity]))
 
 
 def details(db, incident_id):
@@ -273,31 +303,67 @@ class Handler(BaseHTTPRequestHandler):
             with connect() as db:
                 if db.execute("SELECT 1 FROM incidents WHERE id=?", (incident_id,)).fetchone() is None:
                     return self.send_json({"error": "Case not found"}, 404)
+                current = db.execute("SELECT * FROM incidents WHERE id=?", (incident_id,)).fetchone()
                 if note:
+                    if current["status"] == "Closed":
+                        raise ValueError("Closed cases must be reopened before adding notes")
                     msg = body.get("note")
                     if not isinstance(msg, str) or not msg.strip() or len(msg) > 4000:
                         raise ValueError("Note must contain 1–4000 characters")
                     action, detail = "Note", msg.strip()
                 else:
-                    allowed = {"status", "assignee", "severity"}
+                    allowed = {"status", "assignee", "severity", "priority",
+                               "resolution_note", "closure_reason", "reopen_reason"}
                     if not body or not set(body).issubset(allowed):
-                        raise ValueError("Provide valid fields: status, assignee, severity")
+                        raise ValueError("Provide supported fields: " + ", ".join(sorted(allowed)))
                     changes = {}
                     for key, value in body.items():
                         if not isinstance(value, str):
                             raise ValueError(key + " must be text")
                         value = value.strip()
                         if key == "status" and value not in STATUSES:
-                            raise ValueError("Invalid status")
+                            raise ValueError("Invalid incident status")
                         if key == "severity" and value not in SEVERITIES:
                             raise ValueError("Invalid severity")
+                        if key == "priority" and value not in PRIORITIES:
+                            raise ValueError("Invalid priority; choose P1, P2, P3 or P4")
                         if key == "assignee" and len(value) > 100:
                             raise ValueError("Assignee is too long")
+                        if key in {"resolution_note", "closure_reason", "reopen_reason"} and len(value) > 4000:
+                            raise ValueError(key + " must not exceed 4000 characters")
                         changes[key] = value
-                    for key, value in changes.items():
+                    new_status = changes.get("status", current["status"])
+                    old_status = current["status"]
+                    if old_status != new_status and new_status not in TRANSITIONS.get(old_status, set()):
+                        raise ValueError(f"Invalid transition: {old_status} to {new_status}")
+                    reopen = old_status in {"Resolved", "Closed"} and new_status == "Investigating"
+                    if reopen and not changes.get("reopen_reason", ""):
+                        raise ValueError("Reopening a case requires a reason")
+                    if old_status == "Closed" and not reopen:
+                        raise ValueError("Closed cases are read-only until reopened with a reason")
+                    if new_status == "Resolved" and not (changes.get("resolution_note", current["resolution_note"])).strip():
+                        raise ValueError("Resolution notes are required before marking a case Resolved")
+                    if new_status == "Closed":
+                        if not (changes.get("resolution_note", current["resolution_note"])).strip():
+                            raise ValueError("Resolution notes are required before closing a case")
+                        if not (changes.get("closure_reason", current["closure_reason"])).strip():
+                            raise ValueError("A closure reason is required before closing a case")
+                    if reopen:
+                        changes["closure_reason"] = ""
+                    reason = changes.pop("reopen_reason", "")
+                    modified = {k: v for k, v in changes.items() if v != current[k]}
+                    if not modified and not reopen:
+                        raise ValueError("No changes to save")
+                    for key, value in modified.items():
                         db.execute(f"UPDATE incidents SET {key}=?, updated_at=? WHERE id=?",
                                    (value, now(), incident_id))
-                    action, detail = "Updated", ", ".join(f"{k}: {v or '(unassigned)'}" for k, v in changes.items())
+                    action = ("Reopened" if reopen else
+                              "Closed" if new_status == "Closed" and new_status != old_status else
+                              "Resolved" if new_status == "Resolved" and new_status != old_status else
+                              "Transition" if new_status != old_status else "Updated")
+                    detail = "; ".join(f"{k}: {current[k]} → {v}" for k, v in modified.items())
+                    if reopen:
+                        detail += "; Reopen reason: " + reason
                 timestamp = now()
                 db.execute("INSERT INTO activity (incident_id, action, detail, recorded_at) VALUES (?, ?, ?, ?)",
                            (incident_id, action, detail, timestamp))
