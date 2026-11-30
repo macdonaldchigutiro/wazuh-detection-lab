@@ -79,7 +79,7 @@ const pill=(v)=>{const node=el('span',v,'pill '+v.toLowerCase().replace(/\s+/g,'
 function safeTime(v){try{return new Date(v).toLocaleString()}catch{return v}}
 async function api(url,options){const r=await fetch(url,options);let value=await r.json();if(!r.ok)throw Error(value.error||'Request failed');return value}
 function stats(){
- let data=[['Total incidents',cases.length],['Open',cases.filter(c=>c.status==='Open').length],['Investigating',cases.filter(c=>c.status==='Investigating').length],['Resolved',cases.filter(c=>c.status==='Resolved').length]];
+ let data=[['Total incidents',cases.length],['New / Open',cases.filter(c=>['New','Open'].includes(c.status)).length],['In progress',cases.filter(c=>['Triaged','Investigating','Contained'].includes(c.status)).length],['Resolved / Closed',cases.filter(c=>['Resolved','Closed'].includes(c.status)).length]];
  $('#stats').replaceChildren(...data.map(([label,value])=>{const s=el('div',undefined,'stat');s.append(el('strong',String(value)),el('span',label));return s}));
 }
 function renderQueue(){
