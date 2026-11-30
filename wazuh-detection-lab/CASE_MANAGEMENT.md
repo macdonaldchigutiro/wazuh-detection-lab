@@ -165,3 +165,46 @@ On server startup, the migration tries to recover formerly cleared closure and r
 If a previously closed case is reopened, its last closure reason is a **historical record** and should be updated when a later closure is performed. Do not present a previous closure as evidence that a new investigation has been completed.
 
 Tests: `python -m unittest discover -s tests -v` from the inner `wazuh-detection-lab` directory.
+
+## Phase 6 — Incident Evidence Management (local simulation)
+
+Open **SOC dashboard → Detections → select C03/C04 → Case Management → Evidence Management**.
+
+1. Select **Log**, **JSON**, **Text** or **File**.
+2. Enter a filename-like **Evidence name** (for example `failed-signins.log`), optional IPv4/IPv6 source IP, event ID, timestamp (ISO 8601 with timezone), and short description.
+3. **Paste evidence contents** into the text box, **or attach a local file** using the file picker. If a file is selected, the file bytes are used instead of pasted text. Max **256 KiB per record**.
+4. Choose **Register evidence**. Successful registration writes the original bytes into the existing local `incidents.sqlite3` file and records their SHA-256 fingerprint, exact byte count, registration time and incident association. Activity History receives an **Evidence added** entry.
+5. Under the saved evidence entry, choose **Verify SHA-256** to recompute the fingerprint from currently stored bytes and compare it with the original registration digest; **Download bytes** retrieves the stored artifact (`.bin` downloaded filename, byte-for-byte contents).
+6. Open **Print / Save PDF report** to see evidence references and hashes in the incident report.
+
+API endpoints (all localhost on port 8765):
+
+- `POST /api/cases/{incident_id}/evidence`: JSON with `kind`, `filename`, optional `source_ip`, `event_id`, `captured_at`, `description`, and exactly one of `content` (UTF-8) or `content_base64` (file bytes).
+- `GET /api/cases/{incident_id}/evidence`: evidence metadata (no raw payload).
+- `GET /api/cases/{incident_id}/evidence/{id}/verify`: compare current bytes, size and saved SHA-256.
+- `GET /api/cases/{incident_id}/evidence/{id}/download`: retrieve the exact registered bytes as a binary download.
+
+**Data preservation and limitations:** Phase 6 creates an additional `evidence` SQLite table. It does not delete, rewrite or replace existing incident/activity records. The API deliberately has no evidence-edit or evidence-delete route. Closed incidents cannot accept new evidence until reopened. This is a bounded **local simulated evidence register**, not a secure evidence vault or verified forensic chain of custody. Someone with unrestricted filesystem/database access could change both stored evidence and its hash. No authentication, encrypted storage, live Wazuh ingestion or external timestamp authority is provided; never expose the server publicly or upload sensitive real-world records. Use anonymised test events.
+
+### Phase 6 manual exercise
+
+On a non-Closed simulated incident (for example `INC-0C03`):
+
+- Kind: **JSON**
+- Evidence name: **signin-e42.json**
+- Source IP: **192.0.2.42** (documentation-only address)
+- Event ID: **E-42**
+- Description: **Simulated failed authentication**
+- Content: `{"event_id":"E-42","action":"failed_login","source_ip":"192.0.2.42"}`
+
+Click Register evidence, then Verify SHA-256. Expect **VERIFIED**. Download the bytes and open the PDF report to check that this evidence ID and SHA-256 appear. Activity History should include **Evidence added**. Reload the browser: the evidence entry must remain present.
+
+### Automated tests
+
+From inner project directory:
+
+~~~powershell
+python -m unittest discover -s tests -v
+~~~
+
+Regression tests include evidence registration, persistence across database init, byte-exact download, digest mismatch after simulated corruption in a temporary test database, input validation and refusal to append evidence to Closed cases.
