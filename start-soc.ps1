@@ -67,13 +67,13 @@ try {
         throw "Missing $labFile."
     }
     $source = Get-Content -LiteralPath $serverFile -Raw -Encoding UTF8
-    if ($source -notmatch '"/api/activity"' -or $source -notmatch '"/dashboard"') {
+    if ($source -notmatch '"/api/activity"' -or $source -notmatch '"/dashboard"' -or $source -notmatch 'TRANSITIONS' -or $source -notmatch 'ALTER TABLE incidents') {
         throw "Your local case_server.py is outdated. Run git pull from the repository root before launching."
     }
 
     if (-not (Test-Path -LiteralPath $templateFile)) { throw "Dashboard template missing: $templateFile" }
     $template = Get-Content -LiteralPath $templateFile -Raw -Encoding UTF8
-    $requiredFeatures = @('formatAuditTime(', 'audit-expander', 'Print / Save PDF report')
+    $requiredFeatures = @('formatAuditTime(', 'audit-expander', 'Print / Save PDF report', 'incidentPriority', 'incidentResolution', 'incidentClosure')
     foreach ($feature in $requiredFeatures) {
         if (-not $template.Contains($feature)) {
             throw "Your dashboard template is outdated (missing $feature). Run git pull --ff-only origin main from the outer project folder."
@@ -133,7 +133,7 @@ try {
     Write-Host "SOC SYSTEM READY" -ForegroundColor Green
     Write-Host "Verified dashboard: $base/dashboard"
     Write-Host "Verified Activity History API: $base/api/activity"
-    Write-Host "Verified dashboard features: human-friendly UTC dates, expandable notes, PDF report link"
+    Write-Host "Verified dashboard features: UTC dates, expandable notes, PDF reports, Phase 5 response controls"
     Write-Host "Saved case manager: $base/"
     Write-Host "New server PID: $($process.Id)"
     Write-Host "To stop later: .\start-soc.ps1 -Stop"
