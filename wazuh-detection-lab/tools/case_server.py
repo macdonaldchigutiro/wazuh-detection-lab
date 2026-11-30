@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+from report_view import render_report
 
 ROOT = Path(__file__).resolve().parents[1]
 DB = ROOT / "data" / "incidents.sqlite3"
@@ -222,6 +223,24 @@ class Handler(BaseHTTPRequestHandler):
                 return self.wfile.write(data)
             except ValueError as exc:
                 return self.send_json({"error": str(exc)}, 400)
+        if route.startswith("/reports/") and route.count("/") == 2:
+            incident_id = route.split("/")[-1]
+            with connect() as db:
+                incident = details(db, incident_id)
+            if incident is None:
+                return self.send_json({"error": "Incident not found"}, 404)
+            try:
+                payload = render_report(incident, RESULTS)
+            except (ValueError, OSError, json.JSONDecodeError):
+                return self.send_json({"error": "Report generation failed"}, 500)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            return self.wfile.write(payload)
         with connect() as db:
             if route == "/api/cases":
                 cases = [dict(row) for row in db.execute(
