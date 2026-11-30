@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DB = ROOT / "data" / "incidents.sqlite3"
 RESULTS = ROOT / "data" / "results.json"
 HTML = ROOT / "dashboard" / "case_manager.html"
+SOC_HTML = ROOT / "dashboard" / "index.html"
 PORT = 8765
 STATUSES = {"Open", "Investigating", "Resolved"}
 SEVERITIES = {"Low", "Medium", "High", "Critical"}
@@ -111,6 +112,17 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
             return self.wfile.write(payload)
+        if route == "/dashboard":
+            if not SOC_HTML.exists():
+                return self.send_json({"error": "Run python -X utf8 tools/lab.py first"}, 404)
+            payload = SOC_HTML.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            return self.wfile.write(payload)
         if route == "/api/health":
             return self.send_json({"status": "ok", "mode": "local-simulation", "database": "SQLite"})
         with connect() as db:
@@ -193,6 +205,7 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     init_database()
-    print("SOC case manager: http://127.0.0.1:%s" % PORT)
+    print("SOC dashboard: http://127.0.0.1:%s/dashboard" % PORT)
+    print("Standalone case manager: http://127.0.0.1:%s/" % PORT)
     print("LOCAL ONLY — simulation case data; Ctrl+C to stop.")
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
