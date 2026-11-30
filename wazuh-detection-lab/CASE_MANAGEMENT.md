@@ -62,7 +62,7 @@ The saved database is preserved when the page is regenerated. The file-based pre
 Open the unified local dashboard at http://127.0.0.1:8765/dashboard and select **Activity History** from the left navigation.
 
 - Searches activity across all SQLite incidents (including notes and case updates).
-- Filters by incident ID, **recorded actor**, action, date range and sort order.
+- Filters by incident ID, **current assigned analyst**, action, date range and sort order.
 - Exports the **currently filtered results** to a UTF-8 CSV file using the local API.
 - Each row has an **Open case** shortcut to the associated saved incident.
 - Incident saves and new notes refresh the centre automatically.
@@ -71,7 +71,7 @@ Backend endpoints:
 - GET /api/activity
 - GET /api/activity.csv
 
-Both accept optional query parameters: search, case, actor, action, from, to, sort. Date values must use YYYY-MM-DD; sort is newest or oldest. CSV fields include UTC timestamp, incident ID, action, actor, current assignee, detail and case title. Dynamic SQL values are parameterised and exported values are escaped to reduce spreadsheet formula-injection risks.
+Both accept optional query parameters: search, case, assignee, actor, action, from, to, sort. Date values must use YYYY-MM-DD; sort is newest or oldest. CSV fields include UTC timestamp, incident ID, action, actor, current assignee, detail and case title. Dynamic SQL values are parameterised and exported values are escaped to reduce spreadsheet formula-injection risks.
 
 **Data integrity:** These endpoints only read existing activity rows; there is no schema migration or deletion of your existing incidents.sqlite3. The action history already saved in your local SQLite database remains intact.
 
