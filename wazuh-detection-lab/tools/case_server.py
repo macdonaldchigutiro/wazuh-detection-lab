@@ -5,12 +5,15 @@ Only binds to 127.0.0.1; no authentication and NOT suitable for public hosting.
 """
 from __future__ import annotations
 
+import csv
+import io
 import json
+import re
 import sqlite3
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 DB = ROOT / "data" / "incidents.sqlite3"
@@ -88,6 +91,72 @@ def details(db, incident_id):
     return obj
 
 
+
+def activity_query(db, query_string):
+    """Return filtered audit rows using SQL parameters; no schema changes."""
+    qs = parse_qs(query_string, keep_blank_values=True)
+    def one(key):
+        return qs.get(key, [""])[0].strip()
+
+    search = one("search")[:200]
+    case_id = one("case")
+    actor = one("actor")
+    action = one("action")
+    start = one("from")
+    end = one("to")
+    order = one("sort") or "newest"
+    if order not in {"newest", "oldest"}:
+        raise ValueError("Invalid sort order")
+    for value in (start, end):
+        if value and not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", value):
+            raise ValueError("Dates must use YYYY-MM-DD")
+        if value:
+            try:
+                datetime.strptime(value, "%Y-%m-%d")
+            except ValueError as exc:
+                raise ValueError("Invalid date") from exc
+    if start and end and start > end:
+        raise ValueError("Start date must not be after end date")
+
+    conditions = []
+    params = []
+    if search:
+        conditions.append("(a.detail LIKE ? OR a.action LIKE ? OR a.actor LIKE ? OR "
+                          "a.incident_id LIKE ? OR i.title LIKE ?)")
+        params.extend(["%" + search + "%"] * 5)
+    if case_id:
+        conditions.append("a.incident_id = ?")
+        params.append(case_id)
+    if actor:
+        conditions.append("a.actor = ?")
+        params.append(actor)
+    if action:
+        conditions.append("a.action = ?")
+        params.append(action)
+    if start:
+        conditions.append("substr(a.recorded_at, 1, 10) >= ?")
+        params.append(start)
+    if end:
+        conditions.append("substr(a.recorded_at, 1, 10) <= ?")
+        params.append(end)
+    where = " WHERE " + " AND ".join(conditions) if conditions else ""
+    sort_sql = "DESC" if order == "newest" else "ASC"
+    sql = ("SELECT a.id, a.incident_id, i.case_id, i.title AS incident_title, "
+           "i.assignee AS current_assignee, a.action, a.detail, a.actor, a.recorded_at "
+           "FROM activity a JOIN incidents i ON i.id=a.incident_id" + where +
+           " ORDER BY a.recorded_at " + sort_sql + ", a.id " + sort_sql)
+    rows = [dict(row) for row in db.execute(sql, params)]
+    return rows
+
+
+def csv_safe(value):
+    """Prevent spreadsheet formulas running when analyst exports are opened."""
+    text = str(value if value is not None else "")
+    if text.lstrip().startswith(("=", "+", "-", "@", "\\t", "\\r", "\\n")):
+        return "'" + text
+    return text
+
+
 class Handler(BaseHTTPRequestHandler):
     def send_json(self, data, status=200):
         payload = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -125,6 +194,30 @@ class Handler(BaseHTTPRequestHandler):
             return self.wfile.write(payload)
         if route == "/api/health":
             return self.send_json({"status": "ok", "mode": "local-simulation", "database": "SQLite"})
+        if route in ("/api/activity", "/api/activity.csv"):
+            try:
+                with connect() as db:
+                    rows = activity_query(db, urlparse(self.path).query)
+                if route == "/api/activity":
+                    return self.send_json({"entries": rows, "total": len(rows), "mode": "local-simulation"})
+                output = io.StringIO()
+                fields = ["id", "recorded_at", "incident_id", "case_id",
+                          "incident_title", "action", "actor", "current_assignee", "detail"]
+                writer = csv.DictWriter(output, fieldnames=fields, lineterminator="\\r\\n")
+                writer.writeheader()
+                for row in rows:
+                    writer.writerow({key: csv_safe(row.get(key)) for key in fields})
+                data = ("\\ufeff" + output.getvalue()).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", 'attachment; filename="soc-activity-history.csv"')
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                return self.wfile.write(data)
+            except ValueError as exc:
+                return self.send_json({"error": str(exc)}, 400)
         with connect() as db:
             if route == "/api/cases":
                 cases = [dict(row) for row in db.execute(
