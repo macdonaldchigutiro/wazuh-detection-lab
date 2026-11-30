@@ -258,6 +258,12 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 .audit-expander[open] summary{list-style:disclosure-open}
 .audit-expander summary span{font-size:11px;color:#145f99;font-weight:800;white-space:nowrap}
 .audit-expander p{white-space:pre-wrap;line-height:1.65;padding:12px;background:#f0f6fc;border:1px solid #d6e3f2;border-radius:8px;color:#263e5a;margin:9px 0 0}
+
+/* Response workflow controls */
+.incident-fields textarea{resize:vertical;width:100%;max-width:100%;min-height:92px;padding:10px 12px;border:1.5px solid #b4c9df;border-radius:10px;background:#fff;color:#183654;font:inherit;font-weight:400;line-height:1.5}
+.incident-workflow{padding:13px 15px;border:1px solid #c7dceb;background:#f1f8fc;border-radius:11px;margin:12px 0 18px;color:#294e74}
+.incident-workflow strong{font-size:13px;color:#16416d}
+.incident-workflow p{font-size:12px;margin:4px 0 0;line-height:1.6}
 </style>
 </head>
 <body>
@@ -424,18 +430,22 @@ async function incidentRequest(url,options){
  return body;
 }
 function incidentMessage(text,failed=false){const e=$('#incidentMessage');if(e){e.textContent=text;e.className='incident-message'+(failed?' error':'')}}
+const nextStates={New:['Triaged'],Open:['Triaged'],Triaged:['Investigating'],Investigating:['Contained'],Contained:['Resolved'],Resolved:['Closed','Investigating'],Closed:['Investigating']};
+function allowedNextStatuses(status){return [status,...(nextStates[status]||[])].filter((v,i,a)=>a.indexOf(v)===i)}
 function renderPersistentCase(c){
  const root=$('#persistentCaseBody');
  const opts=(values,current)=>values.map(v=>'<option value="'+esc(v)+'"'+(current===v?' selected':'')+'>'+esc(v)+'</option>').join('');
  root.innerHTML='<div class="incident-toolbar"><div><strong>'+esc(c.id+' — '+c.title)+'</strong><small>'+esc(c.case_id)+' · Last updated '+esc(c.updated_at)+'</small></div><span class="pill '+(c.status==='Resolved'?'pass':'')+'">'+esc(c.status)+'</span></div>'
-  +'<div class="incident-fields"><label>Status<select id="incidentStatus">'+opts(['Open','Investigating','Resolved'],c.status)+'</select></label><label>Severity<select id="incidentSeverity">'+opts(['Low','Medium','High','Critical'],c.severity)+'</select></label><label>Assigned analyst<input id="incidentAssignee" maxlength="100" value="'+esc(c.assignee)+'" placeholder="Analyst name"></label></div>'
+  +'<div class="incident-fields"><label>Status<select id="incidentStatus">'+opts(allowedNextStatuses(c.status),c.status)+'</select></label><label>Priority<select id="incidentPriority">'+opts(['P1','P2','P3','P4'],c.priority||'P3')+'</select></label><label>Severity<select id="incidentSeverity">'+opts(['Low','Medium','High','Critical'],c.severity)+'</select></label><label>Assigned analyst<input id="incidentAssignee" maxlength="100" value="'+esc(c.assignee)+'" placeholder="Analyst name"></label></div>'
+  +'<div class="incident-workflow"><strong>Response workflow</strong><p>New → Triaged → Investigating → Contained → Resolved → Closed. Existing Open cases enter at Triaged. Resolution requires notes; closure requires a reason. Reopening requires justification.</p></div>'
+  +'<div class="incident-fields"><label>Resolution notes<textarea id="incidentResolution" maxlength="4000" rows="3" placeholder="Document findings and remediation...">'+esc(c.resolution_note||'')+'</textarea></label><label>Closure reason<textarea id="incidentClosure" maxlength="4000" rows="3" placeholder="Required when closing an incident...">'+esc(c.closure_reason||'')+'</textarea></label><label>Reopen reason<textarea id="incidentReopen" maxlength="4000" rows="3" placeholder="Required when reopening a resolved or closed case..."></textarea></label></div>'
   +'<div class="incident-actions"><button id="incidentSave" type="button">Save incident changes</button><a target="_blank" rel="noopener" href="/reports/'+encodeURIComponent(c.id)+'" title="Printable incident report">Print / Save PDF report ↗</a><a href="/" title="Open standalone case manager">Full case manager ↗</a></div>'
   +'<label class="incident-note">New investigation note<textarea id="incidentNote" rows="3" maxlength="4000" placeholder="Document findings, evidence and decisions..."></textarea></label><div class="incident-actions"><button id="incidentAddNote" type="button">Add note to history</button></div>'
   +'<p id="incidentMessage" class="incident-message" role="status"></p><h3 id="activity-history" class="incident-history-heading">Activity History</h3><ol class="incident-history">'+(c.activity.length?c.activity.map(a=>'<li><strong>'+esc(a.action)+'</strong><time>'+esc(a.recorded_at)+'</time><p>'+esc(a.detail)+'</p></li>').join(''):'<li>No activity recorded yet.</li>')+'</ol>';
  $('#incidentSave').onclick=async()=>{
    const b=$('#incidentSave');b.disabled=true;
    try{
-     await incidentRequest('/api/cases/'+encodeURIComponent(c.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:$('#incidentStatus').value,severity:$('#incidentSeverity').value,assignee:$('#incidentAssignee').value})});
+     await incidentRequest('/api/cases/'+encodeURIComponent(c.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:$('#incidentStatus').value,priority:$('#incidentPriority').value,severity:$('#incidentSeverity').value,assignee:$('#incidentAssignee').value,resolution_note:$('#incidentResolution').value,closure_reason:$('#incidentClosure').value,...($('#incidentReopen').value.trim()?{reopen_reason:$('#incidentReopen').value.trim()}:{})})});
      await loadPersistentCase();
      if(auditReady)await refreshAudit();
    }catch(e){incidentMessage(e.message,true)}finally{b.disabled=false}
