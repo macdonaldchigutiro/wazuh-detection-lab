@@ -194,6 +194,29 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 .incident-history time{display:block;color:#687e95;font-size:11px}
 .incident-history p{white-space:pre-wrap;margin:5px 0;color:#344d6a}
 @media(max-width:890px){.incident-fields{grid-template-columns:1fr}}
+
+/* Sidebar navigation: independently scroll when the menu exceeds viewport height */
+.sidebar{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+.sidebar .brand,.sidebar .sidebar-toggle,.sidebar .side-bottom{flex-shrink:0}
+.sidebar .nav{
+  flex:1 1 auto;
+  min-height:0;
+  align-content:start;
+  grid-auto-rows:max-content;
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#5f7e9e transparent;
+  padding:4px 3px 18px 0;
+}
+.sidebar .nav::-webkit-scrollbar{width:7px}
+.sidebar .nav::-webkit-scrollbar-thumb{background:#55799c;border-radius:9px}
+.sidebar .nav::-webkit-scrollbar-track{background:transparent}
+.sidebar .nav button{min-height:48px;flex-shrink:0}
+.sidebar .side-bottom{margin-top:12px}
+.sidebar .nav button[data-view="settings"]{scroll-margin-bottom:14px}
+@media(max-height:650px){.sidebar{padding-top:14px;padding-bottom:14px}.sidebar .brand{padding-bottom:12px}.sidebar-toggle{margin-bottom:8px!important}.sidebar .nav button{min-height:43px;padding-top:9px;padding-bottom:9px}}
 </style>
 </head>
 <body>
