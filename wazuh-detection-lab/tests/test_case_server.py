@@ -4,6 +4,7 @@ Run: python -m unittest discover -s tests -v
 """
 import importlib.util
 import json
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -60,6 +61,13 @@ class CaseServerTest(unittest.TestCase):
                       headers={"Content-Type": "application/json"})
         with urlopen(req, timeout=5) as response:
             return json.load(response)
+
+    def test_connections_close_after_transaction(self):
+        # On Windows, an open SQLite connection prevents TemporaryDirectory cleanup.
+        with mod.connect() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM incidents").fetchone()[0], 1)
+        with self.assertRaises(sqlite3.ProgrammingError):
+            db.execute("SELECT 1")
 
     def test_seed_and_persistence(self):
         listing = self.request("/api/cases")
