@@ -204,6 +204,7 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
   <button data-view="overview"><i>⌂</i><span>Overview</span></button>
   <button class="active" data-view="detections"><i>◎</i><span>Detections</span></button>
   <button data-view="incidents"><i>♢</i><span>Incidents</span></button>
+  <button data-view="cases" title="Case Management — saved investigations"><i>▣</i><span>Case Management</span></button>
   <button data-view="rules"><i>▱</i><span>Rules</span></button>
   <button data-view="reports"><i>▥</i><span>Reports</span></button>
   <button data-view="settings"><i>⚙</i><span>About lab</span></button>
@@ -384,7 +385,7 @@ async function loadPersistentCase(){
 function pick(id,eventId){sel=id;remember('case',sel);selectedEventId=eventId||null;render();if(eventId)document.querySelector('#evidence-section').scrollIntoView({behavior:'smooth',block:'start'})}
 function render(){seg();kpis();lanes();detail();loadTriage();feed();frameworks();renderEvidence();loadPersistentCase()}
 $('#caseSearch').addEventListener('input',e=>{caseQuery=e.target.value;lanes()});$('#globalSearch').addEventListener('input',e=>{caseQuery=e.target.value;$('#caseSearch').value=caseQuery;lanes()});$('#caseFilter').addEventListener('change',e=>{caseFilter=e.target.value;lanes()});$('#sevFilter').addEventListener('change',e=>{severityFilter=e.target.value;lanes()});document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#globalSearch').focus()}});
-const scrollToTarget={overview:'#kpis',detections:'#detect-view',incidents:'#persistent-cases',rules:'#frameworks-section',reports:'#incident-section',settings:'footer'};document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n===b));document.querySelector(scrollToTarget[b.dataset.view]).scrollIntoView({behavior:'smooth',block:'start'})}));
+const scrollToTarget={overview:'#kpis',detections:'#detect-view',incidents:'#evidence-section',cases:'#persistent-cases',rules:'#frameworks-section',reports:'#incident-section',settings:'footer'};document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n===b));document.querySelector(scrollToTarget[b.dataset.view]).scrollIntoView({behavior:'smooth',block:'start'})}));
 if(D&&D.versions){render();story()}else document.querySelector('.content').insertAdjacentHTML('afterbegin','<p class="gap">No simulation data embedded. Run python tools/lab.py to generate dashboard/index.html.</p>');
 </script>
 </body>
