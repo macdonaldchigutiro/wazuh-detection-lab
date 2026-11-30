@@ -82,3 +82,34 @@ Run regression tests with:
 ~~~powershell
 python -m unittest discover -s tests -v
 ~~~
+
+## Reliable Windows launcher — use this instead of starting the Python server manually
+
+From the outer repository directory:
+
+~~~powershell
+cd "C:\Users\Macdee\Desktop\wazuh-detection-lab"
+.\start-soc.ps1
+~~~
+
+If PowerShell blocks this local script due to execution policy, run the launcher only for that invocation:
+
+~~~powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\start-soc.ps1"
+~~~
+
+The launcher:
+1. Finds the process listening on local port 8765.
+2. **Stops it only if it is a Python case_server.py process**; refuses to terminate unrelated software.
+3. Checks that the local code contains both the dashboard and activity API routes.
+4. Regenerates the dashboard from the existing simulation.
+5. Starts the server using the absolute Python script path.
+6. Confirms both **/api/activity** and **/dashboard** respond correctly before opening the browser.
+
+To stop the local server without deleting the database:
+
+~~~powershell
+.\start-soc.ps1 -Stop
+~~~
+
+This replaces the previous repeated manual PID lookup, Stop-Process, generator, start-server and browser-test workflow. It is local development tooling only; do not expose the unauthenticated server publicly.
