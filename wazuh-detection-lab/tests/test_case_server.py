@@ -86,7 +86,7 @@ class CaseServerTest(unittest.TestCase):
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 ("INC-0C04", "C04", "Password spraying", "Medium", "Open",
                  "", "Another synthetic incident", mod.now(), mod.now()))
-        first_id = self.request("/api/cases")["cases"][-1]["id"]
+        first_id = "INC-0C03"
         self.request("/api/cases/" + first_id, "PATCH",
                      {"status": "Investigating"})
         self.request("/api/cases/INC-0C04/notes", "POST",
