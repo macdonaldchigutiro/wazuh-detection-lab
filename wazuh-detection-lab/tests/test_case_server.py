@@ -4,6 +4,7 @@ Run: python -m unittest discover -s tests -v
 """
 import importlib.util
 import json
+import sys
 import tempfile
 import threading
 import unittest
@@ -13,6 +14,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 MODULE_PATH = Path(__file__).resolve().parents[1] / "tools" / "case_server.py"
+sys.path.insert(0, str(MODULE_PATH.parent))
 spec = importlib.util.spec_from_file_location("case_server", MODULE_PATH)
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
@@ -116,6 +118,18 @@ class CaseServerTest(unittest.TestCase):
     def test_csv_formula_escape(self):
         self.assertTrue(mod.csv_safe("=HYPERLINK(1)").startswith("'"))
         self.assertEqual(mod.csv_safe("Routine note"), "Routine note")
+
+    def test_printable_report_uses_saved_notes(self):
+        incident_id = "INC-0C03"
+        self.request("/api/cases/" + incident_id + "/notes", "POST",
+                     {"note": "Account login investigated in a controlled simulation."})
+        with urlopen(self.base + "/reports/" + incident_id, timeout=5) as reply:
+            self.assertEqual(reply.headers.get_content_type(), "text/html")
+            html = reply.read().decode("utf-8")
+        self.assertIn("Print / Save as PDF", html)
+        self.assertIn("Account login investigated", html)
+        self.assertIn("SIMULATION ONLY", html)
+        self.assertIn("INC-0C03", html)
 
     def test_invalid_status_rejected(self):
         incident_id = self.request("/api/cases")["cases"][0]["id"]
