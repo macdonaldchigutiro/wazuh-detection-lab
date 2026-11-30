@@ -246,6 +246,27 @@ class CaseServerTest(unittest.TestCase):
             db.execute("UPDATE evidence SET payload=? WHERE id=?", (b"altered", evidence_id))
         self.assertFalse(self.request(path + "/verify")["verified"])
 
+    def test_binary_evidence_and_cross_incident_isolation(self):
+        import base64
+        payload = bytes([0, 1, 2, 255, 254, 42])
+        posted = self.request("/api/cases/INC-0C03/evidence", "POST", {
+            "kind": "File", "filename": "sample.bin",
+            "content_base64": base64.b64encode(payload).decode("ascii")
+        })
+        eid = posted["evidence"]["id"]
+        with urlopen(self.base + "/api/cases/INC-0C03/evidence/" + str(eid) + "/download", timeout=5) as response:
+            self.assertEqual(response.read(), payload)
+        # Evidence identifiers cannot be used with another incident's path.
+        with mod.connect() as db:
+            db.execute("""INSERT INTO incidents
+                (id, case_id, title, severity, status, created_at, updated_at)
+                VALUES ('INC-0C04', 'C04', 'Another case', 'Medium', 'New', ?, ?)""",
+                (mod.now(), mod.now()))
+        self.assertEqual(self.request("/api/cases/INC-0C04/evidence")["evidence"], [])
+        with self.assertRaises(HTTPError) as error:
+            self.request("/api/cases/INC-0C04/evidence/" + str(eid) + "/verify")
+        self.assertEqual(error.exception.code, 404)
+
     def test_evidence_validation_and_closed_restriction(self):
         path = "/api/cases/INC-0C03/evidence"
         example = {"kind": "Log", "filename": "auth.log", "content": "fail login"}
