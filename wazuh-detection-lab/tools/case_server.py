@@ -149,7 +149,8 @@ def details(db, incident_id):
     if row is None:
         return None
     obj = dict(row)
-    obj["evidence_count"] = db.execute("SELECT COUNT(*) FROM evidence WHERE incident_id=?", (incident_id,)).fetchone()[0]
+    obj["evidence"] = list_evidence(db, incident_id)
+    obj["evidence_count"] = len(obj["evidence"])
     obj["activity"] = [dict(r) for r in db.execute(
         "SELECT id, action, detail, actor, recorded_at FROM activity "
         "WHERE incident_id=? ORDER BY id DESC", (incident_id,))]
