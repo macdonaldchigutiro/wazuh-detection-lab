@@ -45,6 +45,14 @@ def render_report(incident, results_path: Path):
         h(a.get("ip"))+"</td><td>"+h(a.get("mitre"))+"</td></tr>"
         for a in alerts
     ) or "<tr><td colspan='6'>No alerts recorded in the current simulation dataset.</td></tr>"
+    finding_rows = "".join(
+        "<article class='entry'><div class='entry-top'><strong>Finding #"+h(f.get("id"))+
+        " · "+h(f.get("verdict"))+"</strong><time>"+h(f.get("created_at"))+
+        "</time></div><div class='by'>Analyst: "+h(f.get("analyst"))+
+        " · linked evidence IDs: "+h(", ".join(map(str, f.get("evidence_refs", []))) or "none")+
+        "</div><p>"+h(f.get("narrative"))+"</p></article>"
+        for f in incident.get("findings", [])
+    ) or "<p>No analyst findings recorded.</p>"
     evidence_rows = "".join(
         "<tr><td>"+h(e.get("id"))+"</td><td>"+h(e.get("filename"))+
         "</td><td>"+h(e.get("kind"))+"</td><td>"+h(e.get("source_ip"))+
@@ -100,6 +108,7 @@ footer{border-top:1px solid #d8e4ef;padding-top:10px;margin-top:30px;font-size:1
 <h2>Registered evidence &amp; SHA-256 fingerprints</h2>
 <p class="muted">Fingerprints are recorded at evidence registration. Verify stored bytes in Case Management before relying on their integrity.</p>
 <table><thead><tr><th>ID</th><th>Name</th><th>Type</th><th>Source IP</th><th>Event ID</th><th>SHA-256</th></tr></thead><tbody>""" + evidence_rows + """</tbody></table>
+<h2>Analyst investigation findings</h2>""" + finding_rows + """
 <h2>Investigation activity &amp; analyst notes</h2>""" + activity_rows + """
 <h2>Recommended analyst follow-up</h2><p>Verify the identity, investigate relevant authentication and session records, validate alert fidelity, and document containment or closure decisions. This is generic analyst guidance, not an action already performed.</p>
 <footer>This report reflects the SQLite case and v2 simulation results available at generation time. Historic audit actors may be recorded as “Local analyst”; current assignment does not verify who performed earlier actions. Generated on demand for portfolio demonstration.</footer>
