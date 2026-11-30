@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 from report_view import render_report
+from investigation import initialize as init_investigation, list_findings, save_finding, build_investigation
 from evidence_store import initialize as init_evidence, prepare as prepare_evidence, register as register_evidence, list_for_case as list_evidence, get_record as get_evidence, public_record as evidence_public, verify as verify_evidence
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -93,6 +94,7 @@ def init_database():
         );
         """)
         init_evidence(db)
+        init_investigation(db)
         # Add fields without dropping or recreating existing incident/activity rows.
         existing = {r["name"] for r in db.execute("PRAGMA table_info(incidents)")}
         new_columns = {
@@ -166,6 +168,7 @@ def details(db, incident_id):
     obj = dict(row)
     obj["evidence"] = list_evidence(db, incident_id)
     obj["evidence_count"] = len(obj["evidence"])
+    obj["findings"] = list_findings(db, incident_id)
     obj["activity"] = [dict(r) for r in db.execute(
         "SELECT id, action, detail, actor, recorded_at FROM activity "
         "WHERE incident_id=? ORDER BY id DESC", (incident_id,))]
@@ -322,6 +325,24 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return self.wfile.write(payload)
         parts = route.strip("/").split("/")
+        if len(parts) == 4 and parts[:2] == ["api", "cases"] and parts[3] in {"investigation", "findings"}:
+            incident_id = parts[2]
+            with connect() as db:
+                row = db.execute("SELECT case_id FROM incidents WHERE id=?", (incident_id,)).fetchone()
+                if row is None:
+                    return self.send_json({"error": "Case not found"}, 404)
+                case_id = row["case_id"]
+                if parts[3] == "findings":
+                    return self.send_json({"findings": list_findings(db, incident_id), "mode": "local-simulation"})
+            try:
+                query = parse_qs(urlparse(self.path).query)
+                focus = query.get("ip", [""])[0].strip()
+                return self.send_json(build_investigation(RESULTS, case_id, focus))
+            except ValueError as exc:
+                return self.send_json({"error": str(exc)}, 400)
+            except (OSError, json.JSONDecodeError):
+                return self.send_json({"error": "Simulation investigation dataset unavailable"}, 503)
+        parts = route.strip("/").split("/")
         if len(parts) >= 4 and parts[:2] == ["api", "cases"] and parts[3] == "evidence":
             incident_id = parts[2]
             with connect() as db:
@@ -458,6 +479,30 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         route = urlparse(self.path).path
         parts = route.strip("/").split("/")
+        if len(parts) == 4 and parts[:2] == ["api", "cases"] and parts[3] == "findings":
+            incident_id = parts[2]
+            try:
+                body = self.read_body()
+                with connect() as db:
+                    row = db.execute("SELECT status FROM incidents WHERE id=?", (incident_id,)).fetchone()
+                    if row is None:
+                        return self.send_json({"error": "Case not found"}, 404)
+                    if row["status"] == "Closed":
+                        raise ValueError("Closed cases must be reopened before recording findings")
+                    finding = save_finding(db, incident_id, body)
+                    timestamp = now()
+                    detail = ("Finding #" + str(finding["id"]) + ": " + finding["verdict"] +
+                              "; analyst: " + finding["analyst"] +
+                              "; linked evidence IDs: " + (", ".join(map(str, finding["evidence_refs"])) or "none") +
+                              "; notes: " + finding["narrative"])
+                    db.execute("""INSERT INTO activity (incident_id, action, detail, recorded_at)
+                                  VALUES (?, 'Finding recorded', ?, ?)""", (incident_id, detail, timestamp))
+                    db.execute("UPDATE incidents SET updated_at=? WHERE id=?", (timestamp, incident_id))
+                return self.send_json({"finding": finding}, 201)
+            except (ValueError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+                return self.send_json({"error": str(exc)}, 400)
+            except sqlite3.Error:
+                return self.send_json({"error": "Unable to record finding"}, 500)
         if len(parts) == 4 and parts[:2] == ["api", "cases"] and parts[3] == "evidence":
             incident_id = parts[2]
             try:
