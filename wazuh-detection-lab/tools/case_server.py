@@ -64,7 +64,8 @@ def init_database():
           updated_at TEXT NOT NULL,
           priority TEXT NOT NULL DEFAULT 'P3',
           resolution_note TEXT NOT NULL DEFAULT '',
-          closure_reason TEXT NOT NULL DEFAULT ''
+          closure_reason TEXT NOT NULL DEFAULT '',
+          reopen_reason TEXT NOT NULL DEFAULT ''
         );
         CREATE TABLE IF NOT EXISTS activity (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -81,6 +82,7 @@ def init_database():
             "priority": "TEXT NOT NULL DEFAULT 'P3'",
             "resolution_note": "TEXT NOT NULL DEFAULT ''",
             "closure_reason": "TEXT NOT NULL DEFAULT ''",
+            "reopen_reason": "TEXT NOT NULL DEFAULT ''",
         }
         for column, definition in new_columns.items():
             if column not in existing:
@@ -91,6 +93,35 @@ def init_database():
                         WHEN severity = 'High' THEN 'P2'
                         WHEN severity = 'Medium' THEN 'P3'
                         ELSE 'P4' END""")
+        # Phase 5.1 repair: older reopen operations cleared the closure text.
+        # Recover the most recent recorded reasons from append-only activity.
+        # Never replace a nonempty value or delete any history rows.
+        for case_row in db.execute(
+            "SELECT id, closure_reason, reopen_reason FROM incidents"
+        ).fetchall():
+            updates = {}
+            history = db.execute(
+                "SELECT action, detail FROM activity WHERE incident_id=? ORDER BY id DESC",
+                (case_row["id"],),
+            ).fetchall()
+            if not case_row["closure_reason"]:
+                for entry in history:
+                    if entry["action"] == "Closed" and "closure_reason: " in entry["detail"]:
+                        recorded = entry["detail"].split("closure_reason: ", 1)[1]
+                        if " → " in recorded:
+                            reason = recorded.split(" → ", 1)[1].split("; ", 1)[0].strip()
+                            if reason:
+                                updates["closure_reason"] = reason
+                                break
+            if not case_row["reopen_reason"]:
+                for entry in history:
+                    if entry["action"] == "Reopened" and "; Reopen reason: " in entry["detail"]:
+                        reason = entry["detail"].rsplit("; Reopen reason: ", 1)[1].strip()
+                        if reason:
+                            updates["reopen_reason"] = reason
+                            break
+            for key, reason in updates.items():
+                db.execute(f"UPDATE incidents SET {key}=? WHERE id=?", (reason, case_row["id"]))
         if not RESULTS.exists():
             return
         data = json.loads(RESULTS.read_text(encoding="utf-8"))
@@ -339,6 +370,8 @@ class Handler(BaseHTTPRequestHandler):
                     reopen = old_status in {"Resolved", "Closed"} and new_status == "Investigating"
                     if reopen and not changes.get("reopen_reason", ""):
                         raise ValueError("Reopening a case requires a reason")
+                    if "reopen_reason" in changes and not reopen:
+                        raise ValueError("Reopen reason can only be submitted while reopening a case")
                     if old_status == "Closed" and not reopen:
                         raise ValueError("Closed cases are read-only until reopened with a reason")
                     if new_status == "Resolved" and not (changes.get("resolution_note", current["resolution_note"])).strip():
@@ -348,9 +381,9 @@ class Handler(BaseHTTPRequestHandler):
                             raise ValueError("Resolution notes are required before closing a case")
                         if not (changes.get("closure_reason", current["closure_reason"])).strip():
                             raise ValueError("A closure reason is required before closing a case")
-                    if reopen:
-                        changes["closure_reason"] = ""
                     reason = changes.pop("reopen_reason", "")
+                    if reopen:
+                        changes["reopen_reason"] = reason
                     modified = {k: v for k, v in changes.items() if v != current[k]}
                     if not modified and not reopen:
                         raise ValueError("No changes to save")
