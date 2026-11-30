@@ -1,0 +1,198 @@
+"""Local-only SQLite incident management for the Wazuh SOC simulation.
+
+Run from any directory: python -X utf8 tools/case_server.py
+Only binds to 127.0.0.1; no authentication and NOT suitable for public hosting.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parents[1]
+DB = ROOT / "data" / "incidents.sqlite3"
+RESULTS = ROOT / "data" / "results.json"
+HTML = ROOT / "dashboard" / "case_manager.html"
+PORT = 8765
+STATUSES = {"Open", "Investigating", "Resolved"}
+SEVERITIES = {"Low", "Medium", "High", "Critical"}
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def connect():
+    DB.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(DB, timeout=15)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys=ON")
+    db.execute("PRAGMA journal_mode=WAL")
+    return db
+
+
+def init_database():
+    with connect() as db:
+        db.executescript("""
+        CREATE TABLE IF NOT EXISTS incidents (
+          id TEXT PRIMARY KEY,
+          case_id TEXT NOT NULL UNIQUE,
+          title TEXT NOT NULL,
+          severity TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'Open',
+          assignee TEXT NOT NULL DEFAULT '',
+          summary TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS activity (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          incident_id TEXT NOT NULL REFERENCES incidents(id),
+          action TEXT NOT NULL,
+          detail TEXT NOT NULL,
+          actor TEXT NOT NULL DEFAULT 'Local analyst',
+          recorded_at TEXT NOT NULL
+        );
+        """)
+        if not RESULTS.exists():
+            return
+        data = json.loads(RESULTS.read_text(encoding="utf-8"))
+        version = data.get("versions", {}).get("v2", {})
+        for case in version.get("cases", []):
+            if not case.get("malicious"):
+                continue
+            incident_id = "INC-" + str(case["id"]).zfill(4)
+            levels = [int(a.get("level", 0)) for a in case.get("alerts", [])]
+            level = max(levels, default=0)
+            severity = "Critical" if level >= 15 else "High" if level >= 12 else "Medium" if level >= 10 else "Low"
+            when = now()
+            db.execute("""INSERT OR IGNORE INTO incidents
+                (id, case_id, title, severity, summary, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (incident_id, case["id"], str(case.get("name", "")),
+                 severity, str(case.get("desc", "")), when, when))
+
+
+def details(db, incident_id):
+    row = db.execute("SELECT * FROM incidents WHERE id=?", (incident_id,)).fetchone()
+    if row is None:
+        return None
+    obj = dict(row)
+    obj["activity"] = [dict(r) for r in db.execute(
+        "SELECT id, action, detail, actor, recorded_at FROM activity "
+        "WHERE incident_id=? ORDER BY id DESC", (incident_id,))]
+    return obj
+
+
+class Handler(BaseHTTPRequestHandler):
+    def send_json(self, data, status=200):
+        payload = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def do_GET(self):
+        route = urlparse(self.path).path
+        if route in ("/", "/case-manager"):
+            if not HTML.exists():
+                return self.send_json({"error": "case_manager.html is missing"}, 404)
+            payload = HTML.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            return self.wfile.write(payload)
+        if route == "/api/health":
+            return self.send_json({"status": "ok", "mode": "local-simulation", "database": "SQLite"})
+        with connect() as db:
+            if route == "/api/cases":
+                cases = [dict(row) for row in db.execute(
+                    "SELECT * FROM incidents ORDER BY updated_at DESC, id")]
+                return self.send_json({"cases": cases, "mode": "local-simulation"})
+            if route.startswith("/api/cases/") and route.count("/") == 3:
+                result = details(db, route.split("/")[-1])
+                return self.send_json(result if result else {"error": "Case not found"}, 200 if result else 404)
+        self.send_json({"error": "Not found"}, 404)
+
+    def read_body(self):
+        size = int(self.headers.get("Content-Length", "0"))
+        if not 0 < size <= 16384:
+            raise ValueError("JSON body must be 1–16384 bytes")
+        body = json.loads(self.rfile.read(size).decode("utf-8"))
+        if not isinstance(body, dict):
+            raise ValueError("Expected a JSON object")
+        return body
+
+    def change(self, note=False):
+        route = urlparse(self.path).path
+        parts = route.strip("/").split("/")
+        if len(parts) < 3 or parts[:2] != ["api", "cases"]:
+            return self.send_json({"error": "Not found"}, 404)
+        incident_id = parts[2]
+        if not (len(parts) == 3 and not note or len(parts) == 4 and parts[3] == "notes" and note):
+            return self.send_json({"error": "Not found"}, 404)
+        try:
+            body = self.read_body()
+            with connect() as db:
+                if db.execute("SELECT 1 FROM incidents WHERE id=?", (incident_id,)).fetchone() is None:
+                    return self.send_json({"error": "Case not found"}, 404)
+                if note:
+                    msg = body.get("note")
+                    if not isinstance(msg, str) or not msg.strip() or len(msg) > 4000:
+                        raise ValueError("Note must contain 1–4000 characters")
+                    action, detail = "Note", msg.strip()
+                else:
+                    allowed = {"status", "assignee", "severity"}
+                    if not body or not set(body).issubset(allowed):
+                        raise ValueError("Provide valid fields: status, assignee, severity")
+                    changes = {}
+                    for key, value in body.items():
+                        if not isinstance(value, str):
+                            raise ValueError(key + " must be text")
+                        value = value.strip()
+                        if key == "status" and value not in STATUSES:
+                            raise ValueError("Invalid status")
+                        if key == "severity" and value not in SEVERITIES:
+                            raise ValueError("Invalid severity")
+                        if key == "assignee" and len(value) > 100:
+                            raise ValueError("Assignee is too long")
+                        changes[key] = value
+                    for key, value in changes.items():
+                        db.execute(f"UPDATE incidents SET {key}=?, updated_at=? WHERE id=?",
+                                   (value, now(), incident_id))
+                    action, detail = "Updated", ", ".join(f"{k}: {v or '(unassigned)'}" for k, v in changes.items())
+                timestamp = now()
+                db.execute("INSERT INTO activity (incident_id, action, detail, recorded_at) VALUES (?, ?, ?, ?)",
+                           (incident_id, action, detail, timestamp))
+                db.execute("UPDATE incidents SET updated_at=? WHERE id=?", (timestamp, incident_id))
+                result = details(db, incident_id)
+            self.send_json(result)
+        except (ValueError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+            self.send_json({"error": str(exc)}, 400)
+        except sqlite3.Error:
+            self.send_json({"error": "Database operation failed"}, 500)
+
+    def do_PATCH(self):
+        self.change(note=False)
+
+    def do_POST(self):
+        self.change(note=True)
+
+    def log_message(self, fmt, *args):
+        print("[local case server] " + fmt % args)
+
+
+if __name__ == "__main__":
+    init_database()
+    print("SOC case manager: http://127.0.0.1:%s" % PORT)
+    print("LOCAL ONLY — simulation case data; Ctrl+C to stop.")
+    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
