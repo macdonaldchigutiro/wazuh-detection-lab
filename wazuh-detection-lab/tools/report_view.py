@@ -28,12 +28,15 @@ def render_report(incident, results_path: Path):
         ("Detection case", incident["case_id"]),
         ("Title", incident["title"]),
         ("Severity", incident["severity"]),
+        ("Priority", incident.get("priority", "P3")),
         ("Status", incident["status"]),
         ("Assigned analyst (current)", incident["assignee"] or "Unassigned"),
         ("Case created (UTC)", incident["created_at"]),
         ("Last updated (UTC)", incident["updated_at"]),
     ]
     summary = incident.get("summary") or "No case summary recorded."
+    response_notes = incident.get("resolution_note") or "Not recorded."
+    closure_reason = incident.get("closure_reason") or "Not recorded."
     details = "".join("<div class='field'><dt>"+h(k)+"</dt><dd>"+h(v)+"</dd></div>" for k,v in rows)
     alarm_rows = "".join(
         "<tr><td>"+h(a.get("rule"))+"</td><td>"+h(a.get("level"))+"</td><td>"+
@@ -80,6 +83,8 @@ footer{border-top:1px solid #d8e4ef;padding-top:10px;margin-top:30px;font-size:1
 <p class="notice">SIMULATION ONLY · Not a live Wazuh detection or verified real-world compromise</p>
 <h2>Incident overview</h2><dl class="fields">""" + details + """</dl>
 <h2>Case summary</h2><p>""" + h(summary) + """</p>
+<h2>Response outcome</h2><p><strong>Resolution notes:</strong> """ + h(response_notes) + """</p>
+<p><strong>Closure reason:</strong> """ + h(closure_reason) + """</p>
 <h2>Detection evidence (simulation)</h2><p>""" + case_description + """</p>
 <div class="metrics">""" + metrics + """</div>
 <p><strong>MITRE ATT&amp;CK mappings:</strong> """ + attack_tags + """</p>
