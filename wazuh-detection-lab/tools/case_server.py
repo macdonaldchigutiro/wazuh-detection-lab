@@ -108,7 +108,7 @@ def activity_query(db, query_string):
     if order not in {"newest", "oldest"}:
         raise ValueError("Invalid sort order")
     for value in (start, end):
-        if value and not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", value):
+        if value and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
             raise ValueError("Dates must use YYYY-MM-DD")
         if value:
             try:
@@ -152,7 +152,7 @@ def activity_query(db, query_string):
 def csv_safe(value):
     """Prevent spreadsheet formulas running when analyst exports are opened."""
     text = str(value if value is not None else "")
-    if text.lstrip().startswith(("=", "+", "-", "@", "\\t", "\\r", "\\n")):
+    if text.lstrip().startswith(("=", "+", "-", "@", "\t", "\r", "\n")):
         return "'" + text
     return text
 
@@ -203,11 +203,11 @@ class Handler(BaseHTTPRequestHandler):
                 output = io.StringIO()
                 fields = ["id", "recorded_at", "incident_id", "case_id",
                           "incident_title", "action", "actor", "current_assignee", "detail"]
-                writer = csv.DictWriter(output, fieldnames=fields, lineterminator="\\r\\n")
+                writer = csv.DictWriter(output, fieldnames=fields, lineterminator="\r\n")
                 writer.writeheader()
                 for row in rows:
                     writer.writerow({key: csv_safe(row.get(key)) for key in fields})
-                data = ("\\ufeff" + output.getvalue()).encode("utf-8")
+                data = ("\ufeff" + output.getvalue()).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/csv; charset=utf-8")
                 self.send_header("Content-Disposition", 'attachment; filename="soc-activity-history.csv"')
