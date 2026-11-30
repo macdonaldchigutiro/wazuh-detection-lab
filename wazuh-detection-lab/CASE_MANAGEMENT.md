@@ -208,3 +208,23 @@ python -m unittest discover -s tests -v
 ~~~
 
 Regression tests include evidence registration, persistence across database init, byte-exact download, digest mismatch after simulated corruption in a temporary test database, input validation and refusal to append evidence to Closed cases.
+
+## Phase 7 — Investigation and threat context (offline simulation)
+
+Use the **SOC dashboard → Detections → C03 → Case Management → Investigation & Threat Context** panel.
+
+**Capabilities:** inspect chronological authentication and MFA events from the 95-record `data/results.json` test dataset; list source IPs, counts, users and cross-case event matches; filter by one source IPv4/IPv6; inspect lab alert rule IDs and MITRE ATT&CK technique descriptions; record an analyst verdict and 10–4000-character findings narrative linked to IDs of evidence previously registered for the same incident.
+
+**API:**
+- `GET /api/cases/INC-0C03/investigation` — case-specific timeline, simulated detection alerts, matching source IPs and technique mapping
+- `GET /api/cases/INC-0C03/investigation?ip=203.0.113.50` — related events using exact IP matching across *all* simulated cases, with case IDs explicitly shown
+- `GET /api/cases/INC-0C03/findings` — saved analyst findings
+- `POST /api/cases/INC-0C03/findings` — JSON body such as:
+  `{"verdict":"Confirmed malicious","analyst":"Lab analyst","narrative":"Repeated synthetic sign-in failures followed by a successful sign-in from the same source.","evidence_refs":[1]}` (use only evidence IDs that exist for the specific case).
+
+**Constraints:** all results are offline simulator data. The ground-truth `malicious` label is from the training scenario, **not** an independent verdict. IP matching is deterministic, not an attribution claim. No external IP reputation, WHOIS, geolocation service, live Wazuh collector, threat feed, or external intelligence is consulted. Addresses from RFC 5737 documentation networks are examples only. Mappings are authored descriptions aligned to the scenario/rules; they are not a substitute for a full ATT&CK evaluation. Activity History and incident reports include saved analyst findings. Existing cases, evidence and notes are preserved; no destructive database migration occurs. Findings are append-only through the application and blocked for Closed incidents.
+
+**Manual check:** Select C03 and verify the event timeline shows failed sign-ins from `203.0.113.50` followed by a successful sign-in. Select the IP card or type it into the filter, then **Investigate IP**; confirm the correlation counters and events. Review `T1110.001` and `T1078` technique descriptions. Record an **Inconclusive** or **Confirmed malicious** assessment with a narrative and optionally reference existing C03 evidence #1. Refresh the page and confirm the finding persists. Then open the incident PDF and verify that the finding appears.
+
+Run regression tests on Windows or Ubuntu from the inner project folder:
+`python -X utf8 -m unittest discover -s tests -v`.
