@@ -217,6 +217,39 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 .sidebar .side-bottom{margin-top:12px}
 .sidebar .nav button[data-view="settings"]{scroll-margin-bottom:14px}
 @media(max-height:650px){.sidebar{padding-top:14px;padding-bottom:14px}.sidebar .brand{padding-bottom:12px}.sidebar-toggle{margin-bottom:8px!important}.sidebar .nav button{min-height:43px;padding-top:9px;padding-bottom:9px}}
+
+/* Phase 3 - all-case audit centre */
+#audit-centre{scroll-margin-top:22px;border-top:3px solid #267490;overflow-wrap:anywhere}
+.audit-heading{display:flex;align-items:start;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:6px}
+.audit-export{background:#133c65;color:#fff;border:1.5px solid #133c65;border-radius:11px;font-size:13px;font-weight:800;padding:11px 16px}
+.audit-export:hover{background:#205d89}
+.audit-filterbar{display:grid;grid-template-columns:minmax(180px,1.5fr) repeat(3,minmax(105px,1fr));gap:12px;padding:16px;border:1px solid #d5e1ef;border-radius:12px;background:#f7faff;margin:15px 0}
+.audit-filterbar label{display:grid;gap:5px;font-size:12px;font-weight:800;color:#355473;min-width:0}
+.audit-filterbar input,.audit-filterbar select{height:42px;min-width:0;width:100%;border:1.5px solid #b6c9df;background:#fff;border-radius:9px;padding:8px 10px;color:#213e61;font-size:12px;font-weight:600}
+.audit-filterbar input:focus,.audit-filterbar select:focus{border-color:#266bad;outline:2px solid #cbe0f7}
+.audit-clear{align-self:end;border:1.5px solid #a7bed7;background:#fff;color:#1e5079;border-radius:9px;font-weight:800;font-size:12px;min-height:42px;padding:8px 12px}
+.audit-clear:hover{background:#eaf2fa}
+.audit-meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin:18px 0 10px;color:#4b6580;font-size:12px;font-weight:750}
+.audit-local{color:#0c7866}
+.audit-table-wrap{max-width:100%;overflow-x:auto;border:1px solid #d2ddeb;border-radius:12px}
+.audit-table{border-collapse:collapse;text-align:left;width:100%;min-width:760px}
+.audit-table th{background:#eff5fc;color:#204467;font-size:12px;white-space:nowrap;padding:14px 12px;border-bottom:1px solid #d3dfed}
+.audit-table td{padding:14px 12px;border-bottom:1px solid #e3ebf5;font-size:12.5px;color:#304d6a;vertical-align:top}
+.audit-table tbody tr:hover{background:#f6f9fe}
+.audit-table tbody tr:last-child td{border-bottom:0}
+.audit-table td strong{color:#153e67;display:block}
+.audit-table td small{display:block;margin-top:4px;color:#657c95}
+.audit-time{white-space:nowrap;font-variant-numeric:tabular-nums}
+.audit-action{background:#e9f2fd;border:1px solid #c9dbf0;border-radius:7px;padding:4px 8px;color:#205b8e;font-weight:800;white-space:nowrap}
+.audit-detail{max-width:360px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.audit-open{border:1.5px solid #adc7de;border-radius:8px;background:white;color:#154d7b;font-size:12px;padding:7px 10px;font-weight:800;white-space:nowrap}
+.audit-open:hover{background:#eaf4ff}
+.audit-empty{text-align:center;padding:24px!important}
+.audit-error{color:#ad3446;font-weight:700;font-size:13px}
+.audit-footnote{font-size:11.5px;color:#637991;line-height:1.6;border-top:1px solid #dce7f1;margin-top:20px;padding-top:11px}
+@media(max-width:1100px){.audit-filterbar{grid-template-columns:repeat(3,minmax(0,1fr))}.audit-search-label{grid-column:1 / -1}}
+@media(max-width:700px){.audit-filterbar{grid-template-columns:repeat(2,minmax(0,1fr))}.audit-search-label{grid-column:1 / -1}}
+@media(max-width:450px){.audit-filterbar{grid-template-columns:1fr}.audit-search-label{grid-column:auto}}
 </style>
 </head>
 <body>
@@ -250,6 +283,23 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
  <section class="card" id="evidence-section"><div class="evidence-head"><div><h2>Event evidence <span class="evidence-badge">SYNTHETIC</span></h2><p class="sub">Inspect the underlying login events for the selected case. Select an event to view its raw fields.</p></div><select id="eventFilter" aria-label="Filter evidence events"><option value="all">All events</option><option value="alert">Alert-triggering events</option><option value="failure">Failed logins</option><option value="success">Successful logins</option><option value="mfa_push">MFA prompts</option></select></div><div class="evidence-grid"><div class="evidence-list" id="eventList" aria-label="Synthetic event list"></div><div class="evidence-detail" id="eventDetail" aria-live="polite"></div></div></section>
  </div>
  <section class="card" id="persistent-cases"><div class="section-heading"><span>▣</span><h2>Incident case management</h2></div><p class="sub">Linked SQLite incident, analyst ownership, notes and audit history. Local simulation only.</p><div id="persistentCaseBody" aria-live="polite"><p class="view-note">Open this page using the local case server to load saved incidents.</p></div></section>
+ <section class="card" id="audit-centre">
+  <div class="audit-heading"><div><div class="section-heading"><span>◷</span><h2>Activity History &amp; Audit Centre</h2></div><p class="sub">All saved investigation actions across incidents, from the local SQLite case database.</p></div><button id="auditExport" type="button" class="audit-export">↓ Export filtered CSV</button></div>
+  <div class="audit-filterbar">
+    <label class="audit-search-label">Search <input id="auditSearch" placeholder="Search notes, incidents, actions..." aria-label="Search activity history"></label>
+    <label>Incident <select id="auditCase" aria-label="Filter by incident"><option value="">All incidents</option></select></label>
+    <label>Actor <select id="auditActor" aria-label="Filter by actor"><option value="">All actors</option></select></label>
+    <label>Action <select id="auditAction" aria-label="Filter by action"><option value="">All actions</option></select></label>
+    <label>From <input id="auditFrom" type="date" aria-label="Activity start date"></label>
+    <label>To <input id="auditTo" type="date" aria-label="Activity end date"></label>
+    <label>Sort <select id="auditSort" aria-label="Activity sort order"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
+    <button id="auditClear" type="button" class="audit-clear">Clear filters</button>
+  </div>
+  <div class="audit-meta"><span id="auditCount">Loading activity...</span><span class="audit-local">● Local simulated investigations</span></div>
+  <div class="audit-table-wrap"><table class="audit-table"><thead><tr><th>Time (UTC)</th><th>Incident</th><th>Action</th><th>Actor</th><th>Details</th><th>Investigate</th></tr></thead><tbody id="auditRows"><tr><td colspan="6">Loading recorded actions…</td></tr></tbody></table></div>
+  <p id="auditError" class="audit-error" role="status"></p>
+  <p class="audit-footnote">Audit actor reflects the value recorded at the time of the action (older entries may say “Local analyst”). “Assigned analyst” is a current case field and is not proof of who performed a past action. This is a local demonstration, not a tamper-proof compliance audit.</p>
+ </section>
  <section class="card" id="frameworks-section"><h2>Frameworks and detection method</h2><p class="sub">How the simulation maps to security frameworks and Wazuh configuration.</p><div class="steps" id="steps"></div><div class="tech" id="att"></div></section>
  <section class="card" id="incident-section"><h2>Incident report: brute force against j.okafor</h2><p class="sub">Case C03; synthetic events. Full narrative in docs/incident-report.md.</p><ul class="story" id="story"></ul></section>
  <footer>Simulation only: alerts are produced by a Python rule emulator, not a live Wazuh manager. All users, IP addresses and events are synthetic. Validate rules with wazuh-logtest before real deployment.</footer>
@@ -406,11 +456,66 @@ async function loadPersistentCase(){
  }
 }
 
+
+/* All-case audit log: query and export the same filtered SQLite rows. */
+let auditReq=0,auditReady=false,auditTimer=null;
+const auditControls=['auditSearch','auditCase','auditActor','auditAction','auditFrom','auditTo','auditSort'];
+function auditParams(){
+ const map=[['search','auditSearch'],['case','auditCase'],['actor','auditActor'],['action','auditAction'],['from','auditFrom'],['to','auditTo'],['sort','auditSort']];
+ const params=new URLSearchParams();
+ for(const [name,id] of map){const v=$('#'+id).value.trim();if(v)params.set(name,v)}
+ return params;
+}
+const auditOption=(v)=>'<option value="'+esc(v)+'">'+esc(v)+'</option>';
+async function initAudit(){
+ if(location.protocol==='file:'){
+   $('#auditRows').innerHTML='<tr><td colspan="6">Open http://127.0.0.1:8765/dashboard to access the SQLite activity history.</td></tr>';
+   $('#auditCount').textContent='Local case server required';
+   return;
+ }
+ try{
+   const data=await incidentRequest('/api/activity');
+   const list=data.entries||[];
+   const unique=(key)=>[...new Set(list.map(row=>row[key]).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+   $('#auditCase').innerHTML='<option value="">All incidents</option>'+unique('incident_id').map(auditOption).join('');
+   $('#auditActor').innerHTML='<option value="">All actors</option>'+unique('actor').map(auditOption).join('');
+   $('#auditAction').innerHTML='<option value="">All actions</option>'+unique('action').map(auditOption).join('');
+   auditReady=true;
+   await refreshAudit();
+ }catch(e){$('#auditError').textContent='Cannot read activity records: '+e.message;$('#auditCount').textContent='Activity unavailable';}
+}
+async function refreshAudit(){
+ if(!auditReady)return;
+ const req=++auditReq,p=auditParams();
+ $('#auditCount').textContent='Loading…';
+ $('#auditError').textContent='';
+ try{
+   const data=await incidentRequest('/api/activity?'+p.toString());
+   if(req!==auditReq)return;
+   const rows=data.entries||[];
+   $('#auditCount').textContent=rows.length+' recorded action'+(rows.length===1?'':'s');
+   $('#auditRows').innerHTML=rows.length?rows.map(a=>'<tr><td class="audit-time">'+esc(a.recorded_at)+'</td><td><strong>'+esc(a.incident_id)+'</strong><small>'+esc(a.incident_title)+'</small></td><td><span class="audit-action">'+esc(a.action)+'</span></td><td>'+esc(a.actor)+'</td><td class="audit-detail">'+esc(a.detail)+'</td><td><button class="audit-open" data-case="'+esc(a.case_id)+'" type="button">Open case</button></td></tr>').join(''):'<tr><td colspan="6" class="audit-empty">No activity matches these filters.</td></tr>';
+   $('#auditRows').querySelectorAll('button[data-case]').forEach(b=>b.onclick=()=>{
+     sel=b.dataset.case;remember('case',sel);selectedEventId=null;render();
+     document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n.dataset.view==='cases'));
+     $('#persistent-cases').scrollIntoView({behavior:'smooth',block:'start'});
+   });
+ }catch(e){if(req===auditReq){$('#auditCount').textContent='Unable to load activity';$('#auditError').textContent=e.message}}
+}
+$('#auditExport').onclick=()=>{
+ if(!auditReady){$('#auditError').textContent='Activity service is not available.';return;}
+ const href='/api/activity.csv?'+auditParams().toString();
+ const link=document.createElement('a');link.href=href;link.download='soc-activity-history.csv';document.body.append(link);link.click();link.remove();
+};
+$('#auditClear').onclick=()=>{for(const id of auditControls)$('#'+id).value=id==='auditSort'?'newest':'';refreshAudit()};
+for(const id of ['auditCase','auditActor','auditAction','auditFrom','auditTo','auditSort'])$('#'+id).addEventListener('change',refreshAudit);
+$('#auditSearch').addEventListener('input',()=>{clearTimeout(auditTimer);auditTimer=setTimeout(refreshAudit,250)});
+
 function pick(id,eventId){sel=id;remember('case',sel);selectedEventId=eventId||null;render();if(eventId)document.querySelector('#evidence-section').scrollIntoView({behavior:'smooth',block:'start'})}
 function render(){seg();kpis();lanes();detail();loadTriage();feed();frameworks();renderEvidence();loadPersistentCase()}
 $('#caseSearch').addEventListener('input',e=>{caseQuery=e.target.value;lanes()});$('#globalSearch').addEventListener('input',e=>{caseQuery=e.target.value;$('#caseSearch').value=caseQuery;lanes()});$('#caseFilter').addEventListener('change',e=>{caseFilter=e.target.value;lanes()});$('#sevFilter').addEventListener('change',e=>{severityFilter=e.target.value;lanes()});document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#globalSearch').focus()}});
-const scrollToTarget={overview:'#kpis',detections:'#detect-view',incidents:'#evidence-section',cases:'#persistent-cases',history:'#activity-history',rules:'#frameworks-section',reports:'#incident-section',settings:'footer'};document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n===b));(document.querySelector(scrollToTarget[b.dataset.view])||document.querySelector('#persistent-cases')).scrollIntoView({behavior:'smooth',block:'start'})}));
-if(D&&D.versions){render();story()}else document.querySelector('.content').insertAdjacentHTML('afterbegin','<p class="gap">No simulation data embedded. Run python tools/lab.py to generate dashboard/index.html.</p>');
+const scrollToTarget={overview:'#kpis',detections:'#detect-view',incidents:'#evidence-section',cases:'#persistent-cases',history:'#audit-centre',rules:'#frameworks-section',reports:'#incident-section',settings:'footer'};document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n===b));(document.querySelector(scrollToTarget[b.dataset.view])||document.querySelector('#persistent-cases')).scrollIntoView({behavior:'smooth',block:'start'})}));
+if(D&&D.versions){render();story();initAudit()}else document.querySelector('.content').insertAdjacentHTML('afterbegin','<p class="gap">No simulation data embedded. Run python tools/lab.py to generate dashboard/index.html.</p>');
 </script>
 </body>
 </html>
