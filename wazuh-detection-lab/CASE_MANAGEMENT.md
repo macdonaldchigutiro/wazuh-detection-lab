@@ -123,3 +123,33 @@ The report route is **GET /reports/<incident_id>** (for example, `/reports/INC-0
 These reports are **simulation evidence, not actual live-Wazuh incidents**. The printable view reads the existing database and does not mutate or erase cases. The report is generated on demand, so it reflects saved updates at the time it is opened. CSV export remains available separately in Activity History.
 
 Activity History now formats timestamps for people (UTC) and collapses long notes with **Read more**.
+
+## Phase 5 — Controlled incident response lifecycle
+
+The local SOC dashboard and standalone case manager share the same SQLite-backed state. The new workflow is:
+
+**New → Triaged → Investigating → Contained → Resolved → Closed**
+
+- Existing **Open** incidents are deliberately preserved as **Open** and can advance to **Triaged**. Existing **Investigating** and **Resolved** incidents are also preserved.
+- An incident can only advance to an allowed next state; a Resolved or Closed incident may be reopened to Investigating with a mandatory reopen reason.
+- **Resolved** requires a saved resolution note. **Closed** requires resolution notes and a closure reason. Closed cases are read-only until explicitly reopened.
+- Priorities are **P1 (critical), P2 (high), P3 (medium), P4 (low)**, separate from detection severity.
+- Any successful edit generates an action in the existing append-only activity history; the Activity History and PDF report reflect these values.
+- New fields are added to the existing `incidents` SQLite table **in place** using `ALTER TABLE`; no records or activity notes are deleted. Priority is inferred from severity only when the column is first added, so subsequent analyst changes are retained.
+- The workflow runs in **local simulation mode only**, without authentication or proof of analyst identity. It does not claim that simulated containment actions were executed.
+
+### Applying the update safely on Windows
+
+From the **outer** project root, check local changes and update with `git pull --ff-only origin main`; do not reset if there are conflicts. Then run the existing launcher:
+
+~~~powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\start-soc.ps1"
+~~~
+
+The server performs the additive SQLite schema migration on startup. Tests can be run independently from the inner project folder:
+
+~~~powershell
+python -m unittest discover -s tests -v
+~~~
+
+To test, open **Case Management → INC-0C03**. For an existing Open incident, advance to Triaged, then Investigating, then Contained; try resolving without a resolution note (should be rejected), then supply the note. Try closing without a closure reason (should be rejected), then save the reason to close. The audit centre should show each transition. Use a test incident for this sequence if you do not want to close an existing investigation.
