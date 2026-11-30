@@ -101,16 +101,24 @@ function choiceSelect(options,current){
  const s=el('select');for(const v of options){const o=el('option',v);o.value=v;s.append(o)}s.value=current;return s;
 }
 function field(label,control){const l=el('label');l.append(el('span',label),control);return l}
+const transitions={New:['Triaged'],Open:['Triaged'],Triaged:['Investigating'],Investigating:['Contained'],Contained:['Resolved'],Resolved:['Closed','Investigating'],Closed:['Investigating']};
+function nextStatuses(v){return [v,...(transitions[v]||[])]}
 function renderDetail(c){
  const d=$('#detail');d.replaceChildren();
  d.append(el('h2',c.id+' — '+c.title),el('p',c.summary,'sub'));
  const line=el('div',undefined,'row');line.append(pill(c.status),pill(c.severity),el('small','Created '+safeTime(c.created_at)));d.append(line);
- const status=choiceSelect(['Open','Investigating','Resolved'],c.status);
+ const status=choiceSelect(nextStatuses(c.status),c.status);
+ const priority=choiceSelect(['P1','P2','P3','P4'],c.priority||'P3');
  const severity=choiceSelect(['Low','Medium','High','Critical'],c.severity);
  const assignee=el('input');assignee.value=c.assignee;assignee.maxLength=100;assignee.placeholder='Local analyst name';
- const grid=el('div',undefined,'form-grid');grid.append(field('Status',status),field('Severity',severity),field('Assigned analyst',assignee));d.append(grid);
+ const grid=el('div',undefined,'form-grid');grid.append(field('Status',status),field('Priority',priority),field('Severity',severity),field('Assigned analyst',assignee));d.append(grid);
+ const lifecycle=el('p','Workflow: New → Triaged → Investigating → Contained → Resolved → Closed. Legacy Open progresses to Triaged. Resolution and closure require documented reasons.','sub');d.append(lifecycle);
+ const resolution=el('textarea');resolution.value=c.resolution_note||'';resolution.maxLength=4000;resolution.placeholder='Mandatory to resolve or close';
+ const closure=el('textarea');closure.value=c.closure_reason||'';closure.maxLength=4000;closure.placeholder='Mandatory to close';
+ const reopen=el('textarea');reopen.maxLength=4000;reopen.placeholder='Mandatory when reopening a resolved or closed case';
+ const reasons=el('div',undefined,'form-grid');reasons.append(field('Resolution notes',resolution),field('Closure reason',closure),field('Reopen reason',reopen));d.append(reasons);
  const message=el('div','', 'message');message.setAttribute('role','status');
- const save=el('button','Save changes','primary');save.type='button';save.onclick=async()=>{save.disabled=true;try{await api('/api/cases/'+encodeURIComponent(c.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:status.value,severity:severity.value,assignee:assignee.value})});message.textContent='Changes saved to SQLite.';await refresh(c.id)}catch(e){message.classList.add('error');message.textContent=e.message}finally{save.disabled=false}};
+ const save=el('button','Save changes','primary');save.type='button';save.onclick=async()=>{save.disabled=true;try{await api('/api/cases/'+encodeURIComponent(c.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:status.value,severity:severity.value,priority:priority.value,assignee:assignee.value,resolution_note:resolution.value,closure_reason:closure.value,...(reopen.value.trim()?{reopen_reason:reopen.value.trim()}:{})})});message.textContent='Changes saved to SQLite.';await refresh(c.id)}catch(e){message.classList.add('error');message.textContent=e.message}finally{save.disabled=false}};
  const actions=el('div',undefined,'actions');actions.append(save);d.append(actions);
  d.append(el('h3','Investigation notes','section-title'));
  const note=el('textarea');note.placeholder='Record evidence, hypotheses, investigative actions and outcomes...';note.maxLength=4000;note.setAttribute('aria-label','New investigation note');d.append(note);
