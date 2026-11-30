@@ -217,6 +217,57 @@ class CaseServerTest(unittest.TestCase):
         self.assertEqual(case["activity"][0]["detail"], "Previously saved evidence")
         self.request("/api/cases/INC-0C03", "PATCH", {"status": "Triaged"})
 
+    def test_evidence_registration_integrity_and_download(self):
+        incident_id = "INC-0C03"
+        content = '{"event_id":"E-42","event":"failed_login","ip":"192.0.2.42"}'
+        result = self.request("/api/cases/" + incident_id + "/evidence", "POST", {
+            "kind": "JSON", "filename": "signin-42.json",
+            "source_ip": "192.0.2.42", "event_id": "E-42",
+            "captured_at": "2026-11-30T21:30:00+00:00",
+            "description": "Simulated login investigation evidence",
+            "content": content
+        })
+        evidence_id = result["evidence"]["id"]
+        self.assertEqual(result["evidence"]["byte_size"], len(content.encode("utf-8")))
+        self.assertNotIn("payload", result["evidence"])
+        path = "/api/cases/" + incident_id + "/evidence/" + str(evidence_id)
+        listed = self.request("/api/cases/" + incident_id + "/evidence")
+        self.assertEqual(len(listed["evidence"]), 1)
+        self.assertTrue(self.request(path + "/verify")["verified"])
+        with urlopen(self.base + path + "/download", timeout=5) as response:
+            self.assertEqual(response.read(), content.encode("utf-8"))
+            self.assertEqual(response.headers.get_content_type(), "application/octet-stream")
+        self.assertTrue(any(a["action"] == "Evidence added" for a in
+                            self.request("/api/cases/" + incident_id)["activity"]))
+        mod.init_database()
+        self.assertTrue(self.request(path + "/verify")["verified"])
+        # Detect a changed payload without changing its original digest.
+        with mod.connect() as db:
+            db.execute("UPDATE evidence SET payload=? WHERE id=?", (b"altered", evidence_id))
+        self.assertFalse(self.request(path + "/verify")["verified"])
+
+    def test_evidence_validation_and_closed_restriction(self):
+        path = "/api/cases/INC-0C03/evidence"
+        example = {"kind": "Log", "filename": "auth.log", "content": "fail login"}
+        with self.assertRaises(HTTPError) as bad_ip:
+            self.request(path, "POST", dict(example, source_ip="not-an-ip"))
+        self.assertEqual(bad_ip.exception.code, 400)
+        with self.assertRaises(HTTPError) as empty_payload:
+            self.request(path, "POST", dict(example, content=""))
+        self.assertEqual(empty_payload.exception.code, 400)
+        with self.assertRaises(HTTPError) as traversal:
+            self.request(path, "POST", dict(example, filename="../private.log"))
+        self.assertEqual(traversal.exception.code, 400)
+        with self.assertRaises(HTTPError) as missing:
+            self.request("/api/cases/INC-UNKNOWN/evidence", "POST", example)
+        self.assertEqual(missing.exception.code, 404)
+        with mod.connect() as db:
+            db.execute("UPDATE incidents SET status='Closed' WHERE id='INC-0C03'")
+        with self.assertRaises(HTTPError) as closed:
+            self.request(path, "POST", example)
+        self.assertEqual(closed.exception.code, 400)
+        self.assertEqual(self.request(path)["evidence"], [])
+
     def test_invalid_status_rejected(self):
         incident_id = self.request("/api/cases")["cases"][0]["id"]
         with self.assertRaises(HTTPError) as error:
