@@ -115,8 +115,9 @@ function renderDetail(c){
  const lifecycle=el('p','Workflow: New → Triaged → Investigating → Contained → Resolved → Closed. Legacy Open progresses to Triaged. Resolution and closure require documented reasons.','sub');d.append(lifecycle);
  const resolution=el('textarea');resolution.value=c.resolution_note||'';resolution.maxLength=4000;resolution.placeholder='Mandatory to resolve or close';
  const closure=el('textarea');closure.value=c.closure_reason||'';closure.maxLength=4000;closure.placeholder='Mandatory to close';
- const reopen=el('textarea');reopen.maxLength=4000;reopen.placeholder='Mandatory when reopening a resolved or closed case';
- const reasons=el('div',undefined,'form-grid');reasons.append(field('Resolution notes',resolution),field('Closure reason',closure),field('Reopen reason',reopen));d.append(reasons);
+ const previousReopen=el('textarea');previousReopen.value=c.reopen_reason||'';previousReopen.readOnly=true;previousReopen.rows=3;previousReopen.placeholder='No previous reopening recorded';
+ const reopen=el('textarea');reopen.maxLength=4000;reopen.placeholder='Required for each reopening';
+ const reasons=el('div',undefined,'form-grid');reasons.append(field('Resolution notes',resolution),field('Closure reason (saved)',closure),field('Previous reopen reason (saved)',previousReopen),field('New reopen reason',reopen));d.append(reasons);
  const message=el('div','', 'message');message.setAttribute('role','status');
  const save=el('button','Save changes','primary');save.type='button';save.onclick=async()=>{save.disabled=true;try{await api('/api/cases/'+encodeURIComponent(c.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:status.value,severity:severity.value,priority:priority.value,assignee:assignee.value,resolution_note:resolution.value,closure_reason:closure.value,...(reopen.value.trim()?{reopen_reason:reopen.value.trim()}:{})})});message.textContent='Changes saved to SQLite.';await refresh(c.id)}catch(e){message.classList.add('error');message.textContent=e.message}finally{save.disabled=false}};
  const actions=el('div',undefined,'actions');actions.append(save);d.append(actions);
