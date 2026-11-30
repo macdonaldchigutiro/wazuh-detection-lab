@@ -56,3 +56,29 @@ python -X utf8 tools/case_server.py
 Open **http://127.0.0.1:8765/dashboard** for the main Wazuh SOC dashboard plus its integrated SQLite incident panel. The **Incidents** sidebar item takes you to that panel. Select any malicious detection case (C03-C07), update status or assignee, and add notes to the same SQLite database used by the standalone case manager at **http://127.0.0.1:8765/**.
 
 The saved database is preserved when the page is regenerated. The file-based preview dashboard/index.html remains simulation-only and cannot reach the same-origin API.
+
+## Phase 3: Activity History & Audit Centre
+
+Open the unified local dashboard at http://127.0.0.1:8765/dashboard and select **Activity History** from the left navigation.
+
+- Searches activity across all SQLite incidents (including notes and case updates).
+- Filters by incident ID, **recorded actor**, action, date range and sort order.
+- Exports the **currently filtered results** to a UTF-8 CSV file using the local API.
+- Each row has an **Open case** shortcut to the associated saved incident.
+- Incident saves and new notes refresh the centre automatically.
+
+Backend endpoints:
+- GET /api/activity
+- GET /api/activity.csv
+
+Both accept optional query parameters: search, case, actor, action, from, to, sort. Date values must use YYYY-MM-DD; sort is newest or oldest. CSV fields include UTC timestamp, incident ID, action, actor, current assignee, detail and case title. Dynamic SQL values are parameterised and exported values are escaped to reduce spreadsheet formula-injection risks.
+
+**Data integrity:** These endpoints only read existing activity rows; there is no schema migration or deletion of your existing incidents.sqlite3. The action history already saved in your local SQLite database remains intact.
+
+**Audit limitations:** Existing records store the generic actor **Local analyst**. The assigned analyst on a case is not reliably the person who changed the case. This is an educational local audit view, **not an authenticated or tamper-proof audit trail**. Real per-user attribution will need login identities and a secured backend in a future phase.
+
+Run regression tests with:
+
+~~~powershell
+python -m unittest discover -s tests -v
+~~~
