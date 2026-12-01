@@ -261,3 +261,32 @@ This stage intentionally supports **offline imports only**. It is ready to accep
 
 Run all regression tests from the inner project folder:
 `python -X utf8 -m unittest discover -s tests -v`.
+
+## Phase 8B — Imported alert investigation, controlled incident linking and CSV/report output
+
+The local dashboard's **Wazuh Alert Import** section now displays alert descriptions as clickable links. Click one to open its metadata and collapsible **full imported JSON**. These are still *unverified file imports or synthetic sample records*, never authenticated live Wazuh data. A stored raw alert is read-only through the UI.
+
+### Manually link an imported alert to an incident
+
+1. Open the dashboard on localhost, choose **Detections → C03 → Case Management**, scroll to **Wazuh Alert Import**.
+2. Click an imported alert description to open details.
+3. Choose an existing incident from the dropdown, e.g. **INC-0C03**. Provide an analyst name and a **10–1500 character justification** explaining the relationship.
+4. Click **Link alert to incident**. The action is stored in the new `imported_alert_links` table with the analyst, incident, import origin and justification; a corresponding **Imported alert linked** entry is appended to the incident Activity History. Existing incidents and alert records are not rewritten.
+5. Scroll to **Linked imported alerts** for the incident to review the reference and reason. Open **Print / Save PDF report** for that incident to see the linked alert references and justifications.
+6. Click **Export alerts CSV** at the top of the imported alert list (optionally after an IP filter). The export is limited to 1000 rows per request, has spreadsheet-formula escaping and excludes raw JSON. Local import detail and report data never establish source authenticity.
+
+### Constraints
+
+An analyst may link multiple alerts to an incident and an alert may be referenced by more than one incident. Attempting the same alert→incident pair twice is rejected. Linking to Closed incidents is blocked until an authorized reopen. There is no auto-created incident, automatic alert correlation, deletion or unlinked action in Phase 8B. Links are append-only via the local API, not forensic-grade chain of custody. The alert inspector displays JSON as escaped text (not executable markup). The app is unauthenticated and **must remain bound to 127.0.0.1**.
+
+**New endpoints**:
+- `GET /api/alerts/imported/{id}` — full normalized alert metadata plus original imported JSON and manually linked incidents
+- `POST /api/alerts/imported/{id}/link` — body `{"incident_id":"INC-0C03","actor":"Lab analyst","justification":"The imported alert is relevant to this simulated case for demonstration."}`
+- `GET /api/cases/{incident_id}/imported-alerts` — linked alert metadata, provenance and analyst reasons
+- `GET /api/alerts/imported.csv` — CSV export, with optional `?ip=...` filter
+
+### Manual regression
+
+Use existing three **DEMO sample** alerts and two **File import · unverified** alerts. Open any demo alert, review metadata and JSON, link it to INC-0C03 with a substantive reason, check the **Linked imported alerts** section and the printable incident report. Repeat the link to confirm duplicate rejection. Import counts should remain **five**; linkage does not duplicate alerts. Restart to verify linked records persist.
+
+Automated tests: `python -X utf8 -m unittest discover -s tests -v` from the inner `wazuh-detection-lab` folder.
