@@ -76,7 +76,7 @@ const $=s=>document.querySelector(s);
 let cases=[],selected=null;
 const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
 const pill=(v)=>{const node=el('span',v,'pill '+v.toLowerCase().replace(/\s+/g,'-'));return node};
-function safeTime(v){try{return new Date(v).toLocaleString()}catch{return v}}
+function safeTime(v){const d=new Date(v);if(Number.isNaN(d.getTime()))return v;return new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(d)+' UTC'}
 async function api(url,options){const r=await fetch(url,options);let value=await r.json();if(!r.ok)throw Error(value.error||'Request failed');return value}
 function stats(){
  let data=[['Total incidents',cases.length],['New / Open',cases.filter(c=>['New','Open'].includes(c.status)).length],['In progress',cases.filter(c=>['Triaged','Investigating','Contained'].includes(c.status)).length],['Resolved / Closed',cases.filter(c=>['Resolved','Closed'].includes(c.status)).length]];
