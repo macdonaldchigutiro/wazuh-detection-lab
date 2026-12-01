@@ -72,6 +72,17 @@ def initialize(db: sqlite3.Connection) -> None:
     )""")
     db.execute("CREATE INDEX IF NOT EXISTS ix_imported_alerts_time ON imported_alerts(alert_time)")
     db.execute("CREATE INDEX IF NOT EXISTS ix_imported_alerts_ip ON imported_alerts(source_ip)")
+    db.execute("""CREATE TABLE IF NOT EXISTS imported_alert_links (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        incident_id TEXT NOT NULL REFERENCES incidents(id),
+        imported_alert_id INTEGER NOT NULL REFERENCES imported_alerts(id),
+        justification TEXT NOT NULL,
+        linked_at TEXT NOT NULL,
+        actor TEXT NOT NULL DEFAULT 'Local analyst',
+        UNIQUE(incident_id, imported_alert_id)
+    )""")
+    db.execute("CREATE INDEX IF NOT EXISTS ix_imported_alert_links_incident ON imported_alert_links(incident_id)")
+    db.execute("CREATE INDEX IF NOT EXISTS ix_imported_alert_links_alert ON imported_alert_links(imported_alert_id)"
 
 
 def parse_document(content: str) -> list[dict]:
@@ -216,3 +227,61 @@ def listing(db: sqlite3.Connection, ip: str = "") -> dict:
 
 def sample_text() -> str:
     return json.dumps(SAMPLE_ALERTS, ensure_ascii=False)
+
+
+def alert_detail(db: sqlite3.Connection, alert_id: int) -> dict | None:
+    row = db.execute("SELECT * FROM imported_alerts WHERE id=?", (alert_id,)).fetchone()
+    if row is None:
+        return None
+    item = dict(row)
+    item["mitre_ids"] = json.loads(item["mitre_ids"])
+    item["raw_alert"] = json.loads(item.pop("raw_json"))
+    item["linked_incidents"] = [dict(r) for r in db.execute(
+        """SELECT l.id AS link_id, l.incident_id, i.title, l.justification,
+                  l.linked_at, l.actor
+           FROM imported_alert_links l JOIN incidents i ON i.id=l.incident_id
+           WHERE l.imported_alert_id=? ORDER BY l.id DESC""", (alert_id,))]
+    item["provenance_note"] = "Locally imported unverified JSON; not a live authenticated Wazuh manager feed"
+    return item
+
+
+def linked_alerts(db: sqlite3.Connection, incident_id: str) -> list[dict]:
+    rows = db.execute("""
+        SELECT a.id, a.alert_id, a.alert_time, a.rule_id, a.rule_level,
+               a.description, a.agent_name, a.source_ip, a.username,
+               a.mitre_ids, a.origin, a.record_hash,
+               l.id AS link_id, l.justification, l.linked_at, l.actor
+        FROM imported_alert_links l
+        JOIN imported_alerts a ON a.id=l.imported_alert_id
+        WHERE l.incident_id=? ORDER BY l.id DESC""", (incident_id,)).fetchall()
+    return [dict(r) | {"mitre_ids": json.loads(r["mitre_ids"])} for r in rows]
+
+
+def link_alert(db: sqlite3.Connection, alert_id: int, incident_id: str,
+               justification: str, actor: str = "Local analyst") -> dict:
+    if not isinstance(justification, str) or not 10 <= len(justification.strip()) <= 1500:
+        raise ValueError("Link justification must contain 10–1500 characters")
+    if not isinstance(actor, str) or not 1 <= len(actor.strip()) <= 100:
+        raise ValueError("Analyst name must contain 1–100 characters")
+    incident = db.execute("SELECT id,status,title FROM incidents WHERE id=?", (incident_id,)).fetchone()
+    if incident is None:
+        raise LookupError("Incident not found")
+    if incident["status"] == "Closed":
+        raise ValueError("Closed incidents must be reopened before linking an alert")
+    alert = db.execute("SELECT id, rule_id, description, origin FROM imported_alerts WHERE id=?",
+                       (alert_id,)).fetchone()
+    if alert is None:
+        raise LookupError("Imported alert not found")
+    existing = db.execute("SELECT id FROM imported_alert_links WHERE incident_id=? AND imported_alert_id=?",
+                          (incident_id, alert_id)).fetchone()
+    if existing:
+        raise ValueError("This alert is already linked to the selected incident")
+    timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    cur = db.execute("""INSERT INTO imported_alert_links
+        (incident_id, imported_alert_id, justification, linked_at, actor)
+        VALUES (?,?,?,?,?)""",
+        (incident_id, alert_id, justification.strip(), timestamp, actor.strip()))
+    return {"id": cur.lastrowid, "incident_id": incident_id,
+            "imported_alert_id": alert_id, "alert_rule": alert["rule_id"],
+            "alert_description": alert["description"], "origin": alert["origin"],
+            "justification": justification.strip(), "linked_at": timestamp, "actor": actor.strip()}
