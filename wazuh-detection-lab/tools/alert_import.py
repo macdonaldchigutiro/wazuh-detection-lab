@@ -82,7 +82,7 @@ def initialize(db: sqlite3.Connection) -> None:
         UNIQUE(incident_id, imported_alert_id)
     )""")
     db.execute("CREATE INDEX IF NOT EXISTS ix_imported_alert_links_incident ON imported_alert_links(incident_id)")
-    db.execute("CREATE INDEX IF NOT EXISTS ix_imported_alert_links_alert ON imported_alert_links(imported_alert_id)"
+    db.execute("CREATE INDEX IF NOT EXISTS ix_imported_alert_links_alert ON imported_alert_links(imported_alert_id)")
 
 
 def parse_document(content: str) -> list[dict]:
