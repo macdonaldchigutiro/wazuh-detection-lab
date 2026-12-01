@@ -601,6 +601,34 @@ function renderPersistentCase(c){
  };
 }
 
+async function openImportedWazuhAlert(id){
+ const root=$('#wazuhAlertDetail');if(!root)return;
+ root.textContent='Loading alert #'+id+'…';
+ try{
+  const a=await incidentRequest('/api/alerts/imported/'+id);
+  const cases=await incidentRequest('/api/cases');
+  const choices=(cases.cases||[]).map(c=>'<option value="'+esc(c.id)+'"'+(c.id===incidentId()?' selected':'')+'>'+esc(c.id)+' · '+esc(c.title)+' · '+esc(c.status)+'</option>').join('');
+  const linked=(a.linked_incidents||[]).map(x=>'<article class="wazuh-link-existing"><strong>'+esc(x.incident_id)+'</strong> · '+formatAuditTime(x.linked_at)+'<p>'+esc(x.justification)+'</p></article>').join('')||'<p class="view-note">No incidents linked yet.</p>';
+  root.innerHTML='<h4>Alert #'+a.id+' — '+esc(a.description)+'</h4><p class="view-note">Origin: '+esc(a.origin==='sample'?'DEMO sample':'File import · unverified')+' · '+formatAuditTime(a.alert_time)+'</p>'
+    +'<div class="wazuh-detail-meta"><div><b>Rule</b>'+esc(a.rule_id)+' · Level '+a.rule_level+'</div><div><b>Source IP</b>'+esc(a.source_ip||'—')+'</div><div><b>Agent</b>'+esc(a.agent_name||'—')+'</div><div><b>Account</b>'+esc(a.username||'—')+'</div><div><b>MITRE</b>'+esc(a.mitre_ids.join(', ')||'—')+'</div></div>'
+    +'<details class="wazuh-full-json"><summary>Show full unverified alert JSON</summary><pre>'+esc(JSON.stringify(a.raw_alert,null,2))+'</pre></details>'
+    +'<h4>Link to an existing incident</h4><div class="wazuh-link-controls"><label>Incident<select id="wazuhLinkCase">'+choices+'</select></label><label>Analyst<input id="wazuhLinkActor" value="Local analyst" maxlength="100"></label></div>'
+    +'<label class="wazuh-link-reason">Justification<textarea id="wazuhLinkReason" rows="3" maxlength="1500" placeholder="Explain why this alert relates to this incident (minimum 10 characters)"></textarea></label>'
+    +'<button id="wazuhLinkButton" type="button">Link alert to incident</button><p id="wazuhLinkMessage" role="status" class="incident-message"></p><h4>Existing links</h4>'+linked;
+  $('#wazuhLinkButton').onclick=async()=>{
+   const button=$('#wazuhLinkButton'),msg=$('#wazuhLinkMessage');button.disabled=true;
+   try{
+    await incidentRequest('/api/alerts/imported/'+id+'/link',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({incident_id:$('#wazuhLinkCase').value,justification:$('#wazuhLinkReason').value,actor:$('#wazuhLinkActor').value.trim()||'Local analyst'})});
+    await openImportedWazuhAlert(id);
+    await loadCaseLinkedImportedAlerts(incidentId());
+    if(auditReady)await refreshAudit();
+    const m=$('#wazuhLinkMessage');if(m){m.textContent='Alert linked successfully; activity recorded.';m.className='incident-message success'}
+   }catch(e){msg.textContent='Link rejected: '+e.message;msg.className='incident-message error'}
+   finally{button.disabled=false}
+  };
+ }catch(e){root.textContent='Unable to open alert: '+e.message}
+}
 async function loadCaseLinkedImportedAlerts(caseId){
  const root=$('#wazuhLinkedCaseRecords');if(!root)return;
  try{
