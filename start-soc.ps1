@@ -104,41 +104,69 @@ try {
     }
 
     Write-Host "Starting the current case server..."
+    $logDir = Join-Path $app "data"
+    New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+    $stdoutLog = Join-Path $logDir "case-server.stdout.log"
+    $stderrLog = Join-Path $logDir "case-server.stderr.log"
     $args = '-u -X utf8 "' + $serverFile + '"'
-    $process = Start-Process -FilePath $python -ArgumentList $args -WorkingDirectory $app -WindowStyle Minimized -PassThru
+    $process = Start-Process -FilePath $python -ArgumentList $args -WorkingDirectory $app -WindowStyle Minimized -PassThru -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
 
     $ok = $false
     $errorDetail = ""
-    for ($i=0; $i -lt 35; $i++) {
+    # Probe the small health endpoint before fetching the full dashboard.
+    for ($i=0; $i -lt 50; $i++) {
         Start-Sleep -Milliseconds 300
+        $process.Refresh()
+        if ($process.HasExited) {
+            $errorDetail = "Python server exited with code $($process.ExitCode)."
+            break
+        }
         try {
-            $data = Invoke-RestMethod -Uri "$base/api/activity" -TimeoutSec 2 -ErrorAction Stop
-            $dashboard = Invoke-WebRequest -Uri "$base/dashboard" -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
-            if ($null -ne $data.entries -and $dashboard.StatusCode -eq 200 -and
-                $dashboard.Content -match '<html' -and
-                $dashboard.Content.Contains('formatAuditTime(') -and
-                $dashboard.Content.Contains('Print / Save PDF report') -and
-                $dashboard.Content.Contains('evidenceRecords') -and
-                $dashboard.Content.Contains('investigationPanel') -and
-                $dashboard.Content.Contains('wazuhImportPanel') -and
-                $dashboard.Content.Contains('wazuhAlertDetail')) {
+            $health = Invoke-RestMethod -Uri "$base/api/health" -TimeoutSec 3 -ErrorAction Stop
+            if ($health.status -eq "ok") {
                 $ok = $true
                 break
             }
-            $errorDetail = "Server responded, but activity data or dashboard HTML was invalid."
+            $errorDetail = "Server health endpoint did not return ok."
         }
         catch {
             $errorDetail = $_.Exception.Message
         }
-        if ($process.HasExited) { break }
+    }
+    if ($ok) {
+        try {
+            $dashboard = Invoke-WebRequest -Uri "$base/dashboard" -UseBasicParsing -TimeoutSec 15 -ErrorAction Stop
+            if ($dashboard.StatusCode -ne 200 -or
+                $dashboard.Content -notmatch '<html' -or
+                -not $dashboard.Content.Contains('formatAuditTime(') -or
+                -not $dashboard.Content.Contains('Print / Save PDF report') -or
+                -not $dashboard.Content.Contains('evidenceRecords') -or
+                -not $dashboard.Content.Contains('investigationPanel') -or
+                -not $dashboard.Content.Contains('wazuhImportPanel') -or
+                -not $dashboard.Content.Contains('wazuhAlertDetail')) {
+                $ok = $false
+                $errorDetail = "Dashboard HTML is missing required current features."
+            }
+        }
+        catch {
+            $ok = $false
+            $errorDetail = "Dashboard check failed: " + $_.Exception.Message
+        }
     }
     if (-not $ok) {
         if (-not $process.HasExited) {
             Stop-Process -Id $process.Id -ErrorAction SilentlyContinue
         }
-        throw "Server startup validation failed: $errorDetail. Check the Python server window."
+        $pythonError = ""
+        if (Test-Path -LiteralPath $stderrLog) {
+            $pythonError = ((Get-Content -LiteralPath $stderrLog -Tail 25 -ErrorAction SilentlyContinue) -join [Environment]::NewLine)
+        }
+        if ($pythonError) {
+            Write-Host "Python server error log:" -ForegroundColor Red
+            Write-Host $pythonError -ForegroundColor Red
+        }
+        throw "Server startup failed: $errorDetail. Python stderr log: $stderrLog"
     }
-
     Write-Host ""
     Write-Host "SOC SYSTEM READY" -ForegroundColor Green
     Write-Host "Verified dashboard: $base/dashboard"
