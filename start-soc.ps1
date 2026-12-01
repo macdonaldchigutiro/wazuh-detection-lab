@@ -73,7 +73,7 @@ try {
 
     if (-not (Test-Path -LiteralPath $templateFile)) { throw "Dashboard template missing: $templateFile" }
     $template = Get-Content -LiteralPath $templateFile -Raw -Encoding UTF8
-    $requiredFeatures = @('formatAuditTime(', 'audit-expander', 'Print / Save PDF report', 'incidentPriority', 'incidentResolution', 'incidentClosure', 'evidenceRecords', 'evidenceAdd', 'Verify SHA-256', 'investigationPanel', 'investigationData', 'findingSave')
+    $requiredFeatures = @('formatAuditTime(', 'audit-expander', 'Print / Save PDF report', 'incidentPriority', 'incidentResolution', 'incidentClosure', 'evidenceRecords', 'evidenceAdd', 'Verify SHA-256', 'investigationPanel', 'investigationData', 'findingSave', 'wazuhImportPanel', 'wazuhImportButton')
     foreach ($feature in $requiredFeatures) {
         if (-not $template.Contains($feature)) {
             throw "Your dashboard template is outdated (missing $feature). Run git pull --ff-only origin main from the outer project folder."
@@ -87,6 +87,8 @@ try {
     if (-not (Test-Path -LiteralPath $evidenceModule)) { throw "Phase 6 evidence storage module missing. Pull the latest GitHub changes." }
     $investigationModule = Join-Path $app "tools\investigation.py"
     if (-not (Test-Path -LiteralPath $investigationModule)) { throw "Phase 7 investigation module missing. Pull latest GitHub changes." }
+    $importModule = Join-Path $app "tools\alert_import.py"
+    if (-not (Test-Path -LiteralPath $importModule)) { throw "Phase 8 import module missing. Pull the latest GitHub changes." }
     $python = (Get-Command python -ErrorAction Stop).Source
     Write-Host "Generating the latest dashboard with $python..."
     & $python -X utf8 $labFile
@@ -117,7 +119,8 @@ try {
                 $dashboard.Content.Contains('formatAuditTime(') -and
                 $dashboard.Content.Contains('Print / Save PDF report') -and
                 $dashboard.Content.Contains('evidenceRecords') -and
-                $dashboard.Content.Contains('investigationPanel')) {
+                $dashboard.Content.Contains('investigationPanel') -and
+                $dashboard.Content.Contains('wazuhImportPanel')) {
                 $ok = $true
                 break
             }
@@ -145,6 +148,9 @@ try {
     $investigationHealth = Invoke-RestMethod -Uri "$base/api/cases/INC-0C03/investigation" -TimeoutSec 3 -ErrorAction Stop
     if ($investigationHealth.case_id -ne "C03") { throw "Phase 7 investigation API returned invalid case data." }
     Write-Host "Verified Investigation API: $base/api/cases/INC-0C03/investigation"
+    $offlineAlerts = Invoke-RestMethod -Uri "$base/api/alerts/imported" -TimeoutSec 3 -ErrorAction Stop
+    if ($null -eq $offlineAlerts.total) { throw "Phase 8 offline import API returned an invalid response." }
+    Write-Host "Verified offline Wazuh Import API: $base/api/alerts/imported"
     Write-Host "Verified dashboard features: UTC dates, expandable notes, PDF reports, Phase 5 response controls"
     Write-Host "Saved case manager: $base/"
     Write-Host "New server PID: $($process.Id)"
