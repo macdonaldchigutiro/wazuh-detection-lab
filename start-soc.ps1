@@ -73,7 +73,7 @@ try {
 
     if (-not (Test-Path -LiteralPath $templateFile)) { throw "Dashboard template missing: $templateFile" }
     $template = Get-Content -LiteralPath $templateFile -Raw -Encoding UTF8
-    $requiredFeatures = @('formatAuditTime(', 'audit-expander', 'Print / Save PDF report', 'incidentPriority', 'incidentResolution', 'incidentClosure', 'evidenceRecords', 'evidenceAdd', 'Verify SHA-256', 'investigationPanel', 'investigationData', 'findingSave', 'wazuhImportPanel', 'wazuhImportButton')
+    $requiredFeatures = @('formatAuditTime(', 'audit-expander', 'Print / Save PDF report', 'incidentPriority', 'incidentResolution', 'incidentClosure', 'evidenceRecords', 'evidenceAdd', 'Verify SHA-256', 'investigationPanel', 'investigationData', 'findingSave', 'wazuhImportPanel', 'wazuhImportButton', 'wazuhAlertDetail', 'wazuhLinkedCaseRecords')
     foreach ($feature in $requiredFeatures) {
         if (-not $template.Contains($feature)) {
             throw "Your dashboard template is outdated (missing $feature). Run git pull --ff-only origin main from the outer project folder."
@@ -120,7 +120,8 @@ try {
                 $dashboard.Content.Contains('Print / Save PDF report') -and
                 $dashboard.Content.Contains('evidenceRecords') -and
                 $dashboard.Content.Contains('investigationPanel') -and
-                $dashboard.Content.Contains('wazuhImportPanel')) {
+                $dashboard.Content.Contains('wazuhImportPanel') -and
+                $dashboard.Content.Contains('wazuhAlertDetail')) {
                 $ok = $true
                 break
             }
@@ -151,6 +152,9 @@ try {
     $offlineAlerts = Invoke-RestMethod -Uri "$base/api/alerts/imported" -TimeoutSec 3 -ErrorAction Stop
     if ($null -eq $offlineAlerts.total) { throw "Phase 8 offline import API returned an invalid response." }
     Write-Host "Verified offline Wazuh Import API: $base/api/alerts/imported"
+    $existingAlertApi = Invoke-RestMethod -Uri "$base/api/cases/INC-0C03/imported-alerts" -TimeoutSec 3 -ErrorAction Stop
+    if ($null -eq $existingAlertApi.alerts) { throw "Imported alert-to-incident link API is not available." }
+    Write-Host "Verified Imported Alert Linking API: $base/api/cases/INC-0C03/imported-alerts"
     Write-Host "Verified dashboard features: UTC dates, expandable notes, PDF reports, Phase 5 response controls"
     Write-Host "Saved case manager: $base/"
     Write-Host "New server PID: $($process.Id)"
