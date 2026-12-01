@@ -225,6 +225,69 @@ class CaseServerTest(unittest.TestCase):
         self.assertEqual(case["activity"][0]["detail"], "Previously saved evidence")
         self.request("/api/cases/INC-0C03", "PATCH", {"status": "Triaged"})
 
+    def test_phase8_offline_wazuh_import_dedup_and_persistence(self):
+        route = "/api/alerts/import"
+        sample = self.request("/api/alerts/sample")
+        self.assertEqual(sample["mode"], "sample")
+        imported = self.request(route, "POST", {"content": sample["content"], "origin": "sample"})
+        self.assertEqual(imported["received"], 3)
+        self.assertEqual(imported["imported"], 3)
+        self.assertEqual(imported["duplicates"], 0)
+        listing = self.request("/api/alerts/imported")
+        self.assertEqual(listing["total"], 3)
+        self.assertTrue(all(item["origin"] == "sample" for item in listing["alerts"]))
+        self.assertNotIn("raw_json", listing["alerts"][0])
+        self.assertEqual(listing["alerts"][0]["source_ip"], "192.0.2.80")
+        self.assertEqual(listing["alerts"][0]["mitre_ids"], ["T1078"])
+        again = self.request(route, "POST", {"content": sample["content"], "origin": "sample"})
+        self.assertEqual(again["imported"], 0)
+        self.assertEqual(again["duplicates"], 3)
+        mod.init_database()
+        self.assertEqual(self.request("/api/alerts/imported?ip=192.0.2.80")["total"], 3)
+        self.assertEqual(self.request("/api/alerts/imported?ip=192.0.2.81")["total"], 0)
+        with self.assertRaises(HTTPError) as invalid_ip:
+            self.request("/api/alerts/imported?ip=not-an-address")
+        self.assertEqual(invalid_ip.exception.code, 400)
+        # Existing synthetic cases and evidence records remain separate.
+        self.assertEqual(len(self.request("/api/cases")["cases"]), 1)
+
+    def test_phase8_import_ndjson_atomic_validation_and_source(self):
+        base = {
+            "timestamp": "2026-12-01T12:00:00+00:00",
+            "id": "wazuh-01",
+            "rule": {"id": "5710", "level": 8, "description": "SSH failures",
+                     "mitre": {"id": ["T1110"]}},
+            "agent": {"id": "001", "name": "linux-lab"},
+            "data": {"srcip": "198.51.100.15", "srcuser": "student"}
+        }
+        second = json.loads(json.dumps(base))
+        second["id"] = "wazuh-02"
+        text = json.dumps(base) + "\n" + json.dumps(second) + "\n"
+        imported = self.request("/api/alerts/import", "POST",
+                                {"content": text, "origin": "file-import"})
+        self.assertEqual(imported["imported"], 2)
+        alerts = self.request("/api/alerts/imported")["alerts"]
+        self.assertTrue(all(a["origin"] == "file-import" for a in alerts))
+        self.assertEqual(alerts[0]["rule_level"], 8)
+        bad = json.loads(json.dumps(second))
+        bad["id"] = "bad-one"
+        bad["rule"]["level"] = "high"
+        valid_new = json.loads(json.dumps(base))
+        valid_new["id"] = "valid-but-should-not-insert"
+        with self.assertRaises(HTTPError) as failure:
+            self.request("/api/alerts/import", "POST",
+                         {"content": json.dumps([valid_new, bad]), "origin": "file-import"})
+        self.assertEqual(failure.exception.code, 400)
+        self.assertEqual(self.request("/api/alerts/imported")["total"], 2)
+        with self.assertRaises(HTTPError) as source:
+            self.request("/api/alerts/import", "POST",
+                         {"content": json.dumps([base]), "origin": "live"})
+        self.assertEqual(source.exception.code, 400)
+        with self.assertRaises(HTTPError) as malformed:
+            self.request("/api/alerts/import", "POST",
+                         {"content": '{"not": "closed"', "origin": "file-import"})
+        self.assertEqual(malformed.exception.code, 400)
+
     def test_phase7_ip_correlation_timeline_and_mitre(self):
         data = {
             "versions": {"v2": {"cases": [
