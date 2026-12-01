@@ -603,14 +603,12 @@ function renderPersistentCase(c){
 
 async function loadImportedWazuhAlerts(ip=''){
  const root=$('#wazuhImportedResults');if(!root)return;
- root.textContent='Loading imported alerts…';
  try{
   const data=await incidentRequest('/api/alerts/imported'+(ip?'?ip='+encodeURIComponent(ip):''));
-  const rows=(data.alerts||[]).map(a=>'<tr><td>'+formatAuditTime(a.alert_time)+'</td><td><strong>'+esc(a.description)+'</strong><small>Rule '+esc(a.rule_id)+' · Level '+a.rule_level+'</small></td><td>'+esc(a.source_ip||'—')+'</td><td>'+esc(a.agent_name||'—')+'</td><td>'+esc(a.username||'—')+'</td><td>'+esc(a.mitre_ids.join(', ')||'—')+'</td><td>'+esc(a.origin==='sample'?'DEMO sample':'File import · unverified')+'</td></tr>').join('');
-  root.innerHTML='<p class="view-note">'+data.total+' stored alert'+(data.total===1?'':'s')+' match · showing '+data.returned+' most recent. These are unverified local imports, not a live manager feed.</p>'
-   +'<div class="wazuh-import-table-scroll"><table><thead><tr><th>Time UTC</th><th>Alert / rule</th><th>Source IP</th><th>Agent</th><th>Account</th><th>MITRE</th><th>Origin</th></tr></thead><tbody>'
-   +(rows||'<tr><td colspan="7">No imported alerts yet. Use Load 3 demo alerts to test the importer.</td></tr>')+'</tbody></table></div>';
- }catch(err){root.textContent='Unable to load imported alerts: '+err.message}
+  const rows=(data.alerts||[]).map(a=>'<tr><td>'+formatAuditTime(a.alert_time)+'</td><td><button class="wazuh-alert-open" data-open-alert="'+a.id+'" type="button">'+esc(a.description)+'</button><small>Alert #'+a.id+' · Rule '+esc(a.rule_id)+' · Level '+a.rule_level+'</small></td><td>'+esc(a.source_ip||'—')+'</td><td>'+esc(a.agent_name||'—')+'</td><td>'+esc(a.username||'—')+'</td><td>'+esc(a.mitre_ids.join(', ')||'—')+'</td><td>'+esc(a.origin==='sample'?'DEMO sample':'File import · unverified')+'</td></tr>').join('');
+  root.innerHTML='<div class="wazuh-table-header"><p class="view-note">'+data.total+' stored alerts match · '+data.returned+' shown. Imported JSON is unverified.</p><a href="/api/alerts/imported.csv'+(ip?'?ip='+encodeURIComponent(ip):'')+'">Export alerts CSV</a></div><div class="wazuh-import-table-scroll"><table><colgroup><col style="width:190px"><col style="width:330px"><col style="width:150px"><col style="width:165px"><col style="width:120px"><col style="width:100px"><col style="width:160px"></colgroup><thead><tr><th>Time UTC</th><th>Alert / rule</th><th>Source IP</th><th>Agent</th><th>Account</th><th>MITRE</th><th>Origin</th></tr></thead><tbody>'+(rows||'<tr><td colspan="7">No matching imported alerts.</td></tr>')+'</tbody></table></div>';
+  root.querySelectorAll('[data-open-alert]').forEach(btn=>btn.onclick=()=>openImportedWazuhAlert(Number(btn.dataset.openAlert)));
+ }catch(e){root.textContent='Unable to load imported alerts: '+e.message}
 }
 async function loadCaseInvestigation(caseId,focusIp){
  const root=$('#investigationData'),message=$('#investigationMessage');if(!root)return;
