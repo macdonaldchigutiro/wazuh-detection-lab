@@ -601,6 +601,14 @@ function renderPersistentCase(c){
  };
 }
 
+async function loadCaseLinkedImportedAlerts(caseId){
+ const root=$('#wazuhLinkedCaseRecords');if(!root)return;
+ try{
+  const result=await incidentRequest('/api/cases/'+encodeURIComponent(caseId)+'/imported-alerts');
+  root.innerHTML=(result.alerts||[]).length?result.alerts.map(a=>'<article class="wazuh-linked-record"><strong>Alert #'+a.id+' — '+esc(a.description)+'</strong><small>Rule '+esc(a.rule_id)+' · '+formatAuditTime(a.alert_time)+' · '+esc(a.origin==='sample'?'DEMO sample':'File import · unverified')+'</small><p>Link justification: '+esc(a.justification)+'</p><button type="button" data-linked-alert="'+a.id+'">View alert details</button></article>').join(''):'<p class="view-note">No imported alerts linked to this incident yet.</p>';
+  root.querySelectorAll('[data-linked-alert]').forEach(btn=>btn.onclick=()=>{const panel=$('#wazuhImportPanel');if(panel)panel.scrollIntoView({block:'start'});openImportedWazuhAlert(Number(btn.dataset.linkedAlert))});
+ }catch(e){root.textContent='Unable to load linked alerts: '+e.message}
+}
 async function loadImportedWazuhAlerts(ip=''){
  const root=$('#wazuhImportedResults');if(!root)return;
  try{
