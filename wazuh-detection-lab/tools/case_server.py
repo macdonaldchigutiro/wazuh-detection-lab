@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 from report_view import render_report
-from alert_import import initialize as init_alert_import, import_text as import_alert_text, listing as imported_alert_listing, sample_text as alert_sample_text
+from alert_import import initialize as init_alert_import, import_text as import_alert_text, listing as imported_alert_listing, sample_text as alert_sample_text, alert_detail, linked_alerts, link_alert
 from investigation import initialize as init_investigation, list_findings, save_finding, build_investigation
 from evidence_store import initialize as init_evidence, prepare as prepare_evidence, register as register_evidence, list_for_case as list_evidence, get_record as get_evidence, public_record as evidence_public, verify as verify_evidence
 
@@ -170,6 +170,7 @@ def details(db, incident_id):
     obj = dict(row)
     obj["evidence"] = list_evidence(db, incident_id)
     obj["evidence_count"] = len(obj["evidence"])
+    obj["linked_imported_alerts"] = linked_alerts(db, incident_id)
     obj["findings"] = list_findings(db, incident_id)
     obj["activity"] = [dict(r) for r in db.execute(
         "SELECT id, action, detail, actor, recorded_at FROM activity "
@@ -292,6 +293,50 @@ class Handler(BaseHTTPRequestHandler):
                 focus = query.get("ip", [""])[0].strip()
                 with connect() as db:
                     return self.send_json(imported_alert_listing(db, focus))
+            except ValueError as exc:
+                return self.send_json({"error": str(exc)}, 400)
+        parts = route.strip("/").split("/")
+        if len(parts) == 4 and parts[:3] == ["api", "alerts", "imported"] and parts[3].isdigit():
+            with connect() as db:
+                result = alert_detail(db, int(parts[3]))
+            return self.send_json(result if result else {"error": "Imported alert not found"},
+                                  200 if result else 404)
+        if len(parts) == 4 and parts[:2] == ["api", "cases"] and parts[3] == "imported-alerts":
+            with connect() as db:
+                if not db.execute("SELECT 1 FROM incidents WHERE id=?", (parts[2],)).fetchone():
+                    return self.send_json({"error": "Incident not found"}, 404)
+                return self.send_json({"alerts": linked_alerts(db, parts[2])})
+        if route == "/api/alerts/imported.csv":
+            try:
+                query = parse_qs(urlparse(self.path).query)
+                focus = query.get("ip", [""])[0].strip()
+                with connect() as db:
+                    # CSV export is bounded to 1000 rows and does not export raw JSON.
+                    snapshot = imported_alert_listing(db, focus)
+                    rows = db.execute(
+                        """SELECT id,alert_time,alert_id,rule_id,rule_level,description,
+                           agent_name,source_ip,username,mitre_ids,origin FROM imported_alerts """ +
+                        ("WHERE source_ip=? " if focus else "") +
+                        "ORDER BY id DESC LIMIT 1000", (focus,) if focus else ()
+                    ).fetchall()
+                output = io.StringIO()
+                fields = ["id","alert_time","alert_id","rule_id","rule_level","description",
+                          "agent_name","source_ip","username","mitre_ids","origin"]
+                writer = csv.DictWriter(output, fieldnames=fields, lineterminator="\r\n")
+                writer.writeheader()
+                for row in rows:
+                    obj = dict(row)
+                    obj["mitre_ids"] = ", ".join(json.loads(obj["mitre_ids"]))
+                    writer.writerow({key: csv_safe(obj.get(key)) for key in fields})
+                data = ("\ufeff" + output.getvalue()).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", 'attachment; filename="imported-wazuh-alerts.csv"')
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                return self.wfile.write(data)
             except ValueError as exc:
                 return self.send_json({"error": str(exc)}, 400)
         if route in ("/api/activity", "/api/activity.csv"):
@@ -491,6 +536,32 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         route = urlparse(self.path).path
         parts = route.strip("/").split("/")
+        parts = route.strip("/").split("/")
+        if len(parts) == 5 and parts[:3] == ["api", "alerts", "imported"] and parts[3].isdigit() and parts[4] == "link":
+            try:
+                body = self.read_body()
+                if not isinstance(body, dict) or set(body) - {"incident_id", "justification", "actor"}:
+                    raise ValueError("Unsupported link fields")
+                incident_id = body.get("incident_id")
+                if not isinstance(incident_id, str) or not incident_id.startswith("INC-") or len(incident_id) > 50:
+                    raise ValueError("Choose a valid incident ID")
+                with connect() as db:
+                    linked = link_alert(db, int(parts[3]), incident_id,
+                                        body.get("justification"), body.get("actor", "Local analyst"))
+                    db.execute("""INSERT INTO activity (incident_id,action,detail,recorded_at,actor)
+                                  VALUES (?,'Imported alert linked',?,?,?)""",
+                               (incident_id, "Imported alert #" + str(linked["imported_alert_id"]) +
+                                " (rule " + linked["alert_rule"] + "; " + linked["origin"] +
+                                ") linked by analyst. Justification: " + linked["justification"],
+                                linked["linked_at"],linked["actor"]))
+                    db.execute("UPDATE incidents SET updated_at=? WHERE id=?", (linked["linked_at"],incident_id))
+                return self.send_json({"link": linked}, 201)
+            except LookupError as exc:
+                return self.send_json({"error": str(exc)}, 404)
+            except (ValueError,json.JSONDecodeError,UnicodeDecodeError) as exc:
+                return self.send_json({"error": str(exc)}, 400)
+            except sqlite3.IntegrityError:
+                return self.send_json({"error": "Alert already linked"}, 409)
         if route == "/api/alerts/import":
             try:
                 body = self.read_body(max_size=1150000)
