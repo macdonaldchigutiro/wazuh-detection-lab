@@ -568,7 +568,7 @@ async function loadCaseInvestigation(caseId,focusIp){
   const mitre=(payload.techniques||[]).map(t=>'<article><strong>'+esc(t.id)+' · '+esc(t.name)+'</strong><small>'+esc(t.tactic)+'</small><a href="'+esc(t.reference)+'" target="_blank" rel="noopener noreferrer">MITRE technique reference ↗</a></article>').join('')||'<p>No mapped techniques in this scenario.</p>';
   const timeline=(payload.timeline||[]).map(e=>{
    const a=(e.alerts||[]).map(v=>'<span class="investigation-alert">Rule '+esc(String(v.rule))+' · L'+esc(String(v.level))+'</span>').join('');
-   return '<tr><td>'+esc(e.timestamp)+'</td><td>'+esc(e.event_id)+'</td><td>'+esc(e.user)+'</td><td>'+esc(e.source_ip)+'</td><td>'+esc(e.action)+'</td><td>'+esc(e.outcome)+'</td><td>'+esc(e.city)+' '+esc(e.country)+'</td><td>'+esc(e.device)+'</td><td>'+a+'</td></tr>';
+   return '<tr><td>'+formatAuditTime(e.timestamp)+'</td><td>'+esc(e.event_id)+'</td><td>'+esc(e.user)+'</td><td>'+esc(e.source_ip)+'</td><td>'+esc(e.action)+'</td><td>'+esc(e.outcome)+'</td><td>'+esc(e.city)+' '+esc(e.country)+'</td><td>'+esc(e.device)+'</td><td>'+a+'</td></tr>';
   }).join('')||'<tr><td colspan="9">No matching simulated events.</td></tr>';
   root.innerHTML=summary+'<p class="view-note"><strong>Correlation:</strong> '+esc(p.basis)+'. Related cases: '+esc(p.related_cases.join(', ')||'none')+'. MFA denied: '+p.mfa_denied+', approved: '+p.mfa_approved+'.</p>'
    +'<h4>Case source IPs</h4><div class="investigation-ip-list">'+ipCards+'</div>'
