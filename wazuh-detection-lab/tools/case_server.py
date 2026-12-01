@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 from report_view import render_report
+from alert_import import initialize as init_alert_import, import_text as import_alert_text, listing as imported_alert_listing, sample_text as alert_sample_text
 from investigation import initialize as init_investigation, list_findings, save_finding, build_investigation
 from evidence_store import initialize as init_evidence, prepare as prepare_evidence, register as register_evidence, list_for_case as list_evidence, get_record as get_evidence, public_record as evidence_public, verify as verify_evidence
 
@@ -95,6 +96,7 @@ def init_database():
         """)
         init_evidence(db)
         init_investigation(db)
+        init_alert_import(db)
         # Add fields without dropping or recreating existing incident/activity rows.
         existing = {r["name"] for r in db.execute("PRAGMA table_info(incidents)")}
         new_columns = {
@@ -282,6 +284,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.wfile.write(payload)
         if route == "/api/health":
             return self.send_json({"status": "ok", "mode": "local-simulation", "database": "SQLite"})
+        if route == "/api/alerts/sample":
+            return self.send_json({"content": alert_sample_text(), "mode": "sample"})
+        if route == "/api/alerts/imported":
+            try:
+                query = parse_qs(urlparse(self.path).query)
+                focus = query.get("ip", [""])[0].strip()
+                with connect() as db:
+                    return self.send_json(imported_alert_listing(db, focus))
+            except ValueError as exc:
+                return self.send_json({"error": str(exc)}, 400)
         if route in ("/api/activity", "/api/activity.csv"):
             try:
                 with connect() as db:
@@ -479,6 +491,20 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         route = urlparse(self.path).path
         parts = route.strip("/").split("/")
+        if route == "/api/alerts/import":
+            try:
+                body = self.read_body(max_size=1150000)
+                if set(body) != {"content", "origin"}:
+                    raise ValueError("Provide content and origin")
+                if not isinstance(body["content"], str):
+                    raise ValueError("Import content must be text")
+                with connect() as db:
+                    result = import_alert_text(db, body["content"], body["origin"])
+                return self.send_json(result, 201)
+            except (ValueError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+                return self.send_json({"error": str(exc)}, 400)
+            except sqlite3.Error:
+                return self.send_json({"error": "Import failed"}, 500)
         if len(parts) == 4 and parts[:2] == ["api", "cases"] and parts[3] == "findings":
             incident_id = parts[2]
             try:
