@@ -302,6 +302,20 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 .investigation-alert{display:inline-block;background:#fff0d8;color:#885e1d;border-radius:6px;padding:3px 5px}
 .investigation-finding{background:white;border:1px solid #d3dfed;border-radius:10px;padding:13px;margin:10px 0;overflow-wrap:anywhere}
 .investigation-finding p{white-space:pre-wrap;color:#314e6c;font-size:12px}
+
+/* Phase 8 offline Wazuh JSON ingest */
+.wazuh-import-panel{background:#f4f8fd;border:1px solid #c4d7e9;border-radius:14px;padding:19px;margin:22px 0}
+.wazuh-import-panel h3{font-size:18px;color:#173d66;margin:0 0 9px}.wazuh-import-panel h3 small{font-size:11px;color:#68829f}
+.wazuh-import-actions{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px;margin:14px 0}
+.wazuh-import-actions label{display:flex;flex-direction:column;gap:8px;flex:1 1 280px;font-size:12px;font-weight:700;color:#315271}
+.wazuh-import-actions input{padding:10px;border:1px solid #bdd0e5;border-radius:9px;background:white;max-width:100%}
+.wazuh-import-actions button{background:#18446f;color:white;border:0;border-radius:9px;padding:11px 15px;font-weight:700;cursor:pointer}
+.wazuh-import-actions button:disabled{opacity:.5}
+.wazuh-import-table-scroll{overflow:auto;border:1px solid #cdddec;border-radius:11px;background:white;max-height:450px}
+.wazuh-import-table-scroll table{border-collapse:collapse;width:100%;min-width:840px;font-size:12px}
+.wazuh-import-table-scroll th,.wazuh-import-table-scroll td{padding:10px;border-bottom:1px solid #dfe9f4;text-align:left;vertical-align:top}
+.wazuh-import-table-scroll th{position:sticky;top:0;background:#e5effa;color:#21486c}
+.wazuh-import-table-scroll small{display:block;font-size:11px;color:#6d8297;margin-top:4px}
 </style>
 </head>
 <body>
@@ -480,6 +494,11 @@ function renderPersistentCase(c){
   +'<div class="incident-actions"><button id="incidentSave" type="button">Save incident changes</button><a target="_blank" rel="noopener" href="/reports/'+encodeURIComponent(c.id)+'" title="Printable incident report">Print / Save PDF report ↗</a><a href="/" title="Open standalone case manager">Full case manager ↗</a></div>'
   +'<p id="incidentMessage" class="incident-message" role="alert" aria-live="assertive"></p>'
   +'<label class="incident-note">New investigation note<textarea id="incidentNote" rows="3" maxlength="4000" placeholder="Document findings, evidence and decisions..."></textarea></label><div class="incident-actions"><button id="incidentAddNote" type="button">Add note to history</button></div>'
+  +'<section class="wazuh-import-panel" id="wazuhImportPanel"><h3>Wazuh Alert Import <small>Phase 8 · Offline preparation</small></h3>'
+  +'<p class="view-note">Import Wazuh alerts.json records as JSON, JSON arrays or NDJSON, or try the labelled demo sample. This does not connect to a Wazuh manager and will not create incidents automatically. Existing simulation and imported records stay separate.</p>'
+  +'<div class="wazuh-import-actions"><label>Choose Wazuh JSON/NDJSON file (max 1 MiB, 250 records)<input id="wazuhImportFile" type="file" accept=".json,.jsonl,.ndjson,.txt,application/json"></label><button id="wazuhImportButton" type="button">Import selected file</button><button id="wazuhSampleButton" type="button">Load 3 demo alerts</button></div>'
+  +'<p id="wazuhImportMessage" class="incident-message" role="status" aria-live="polite"></p>'
+  +'<div class="wazuh-import-actions"><label>Filter imported alerts by source IP<input id="wazuhImportedIp" placeholder="e.g. 192.0.2.80"></label><button id="wazuhImportedSearch" type="button">Filter</button><button id="wazuhImportedClear" type="button">Clear</button></div><div id="wazuhImportedResults">Loading imported alerts…</div></section>'
   +'<section class="investigation-panel" id="investigationPanel"><h3>Investigation &amp; Threat Context <small>Phase 7 · offline lab</small></h3>'
   +'<p class="view-note">Explore synthetic authentication events, correlate source IPs across lab cases, inspect mapped MITRE ATT&amp;CK techniques and record evidence-backed analyst findings. No online reputation checks or live Wazuh data.</p>'
   +'<div class="investigation-controls"><label>Filter related events by IP<input id="investigationIp" placeholder="Enter one of the case source IPs"></label><button id="investigationSearch" type="button">Investigate IP</button><button id="investigationReset" type="button">Clear IP filter</button></div>'
@@ -502,6 +521,29 @@ function renderPersistentCase(c){
      if(auditReady)await refreshAudit();
    }catch(e){incidentMessage(e.message,true)}finally{b.disabled=false}
  };
+ $('#wazuhImportButton').onclick=async()=>{
+  const input=$('#wazuhImportFile'),file=input.files[0],message=$('#wazuhImportMessage'),button=$('#wazuhImportButton');
+  if(!file){message.textContent='Choose a Wazuh JSON or NDJSON file first.';message.className='incident-message error';return}
+  if(file.size>1048576){message.textContent='File is larger than the 1 MiB import limit.';message.className='incident-message error';return}
+  button.disabled=true;
+  try{const content=await file.text();const result=await incidentRequest('/api/alerts/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content,origin:'file-import'})});
+   message.textContent='File processed: '+result.imported+' imported, '+result.duplicates+' duplicates skipped of '+result.received+' alerts. Imported data has not been verified against a manager.';
+   message.className='incident-message success';input.value='';await loadImportedWazuhAlerts();
+  }catch(err){message.textContent='Import rejected: '+err.message;message.className='incident-message error'}
+  finally{button.disabled=false}
+ };
+ $('#wazuhSampleButton').onclick=async()=>{
+  const button=$('#wazuhSampleButton'),message=$('#wazuhImportMessage');button.disabled=true;
+  try{const sample=await incidentRequest('/api/alerts/sample');
+   const result=await incidentRequest('/api/alerts/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:sample.content,origin:'sample'})});
+   message.textContent='DEMO sample: '+result.imported+' alerts imported, '+result.duplicates+' already stored. These records are synthetic, not live Wazuh alerts.';
+   message.className='incident-message success';await loadImportedWazuhAlerts();
+  }catch(err){message.textContent='Demo import failed: '+err.message;message.className='incident-message error'}
+  finally{button.disabled=false}
+ };
+ $('#wazuhImportedSearch').onclick=()=>loadImportedWazuhAlerts($('#wazuhImportedIp').value.trim());
+ $('#wazuhImportedClear').onclick=()=>{$('#wazuhImportedIp').value='';loadImportedWazuhAlerts()};
+ loadImportedWazuhAlerts();
  $('#investigationSearch').onclick=()=>loadCaseInvestigation(c.id,$('#investigationIp').value.trim());
  $('#investigationReset').onclick=()=>{ $('#investigationIp').value='';loadCaseInvestigation(c.id,'') };
  $('#findingSave').onclick=async()=>{
@@ -557,6 +599,17 @@ function renderPersistentCase(c){
  };
 }
 
+async function loadImportedWazuhAlerts(ip=''){
+ const root=$('#wazuhImportedResults');if(!root)return;
+ root.textContent='Loading imported alerts…';
+ try{
+  const data=await incidentRequest('/api/alerts/imported'+(ip?'?ip='+encodeURIComponent(ip):''));
+  const rows=(data.alerts||[]).map(a=>'<tr><td>'+formatAuditTime(a.alert_time)+'</td><td><strong>'+esc(a.description)+'</strong><small>Rule '+esc(a.rule_id)+' · Level '+a.rule_level+'</small></td><td>'+esc(a.source_ip||'—')+'</td><td>'+esc(a.agent_name||'—')+'</td><td>'+esc(a.username||'—')+'</td><td>'+esc(a.mitre_ids.join(', ')||'—')+'</td><td>'+esc(a.origin==='sample'?'DEMO sample':'File import · unverified')+'</td></tr>').join('');
+  root.innerHTML='<p class="view-note">'+data.total+' stored alert'+(data.total===1?'':'s')+' match · showing '+data.returned+' most recent. These are unverified local imports, not a live manager feed.</p>'
+   +'<div class="wazuh-import-table-scroll"><table><thead><tr><th>Time UTC</th><th>Alert / rule</th><th>Source IP</th><th>Agent</th><th>Account</th><th>MITRE</th><th>Origin</th></tr></thead><tbody>'
+   +(rows||'<tr><td colspan="7">No imported alerts yet. Use Load 3 demo alerts to test the importer.</td></tr>')+'</tbody></table></div>';
+ }catch(err){root.textContent='Unable to load imported alerts: '+err.message}
+}
 async function loadCaseInvestigation(caseId,focusIp){
  const root=$('#investigationData'),message=$('#investigationMessage');if(!root)return;
  message.textContent='';root.textContent='Loading simulated event correlation…';
