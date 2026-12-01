@@ -228,3 +228,36 @@ Use the **SOC dashboard → Detections → C03 → Case Management → Investiga
 
 Run regression tests on Windows or Ubuntu from the inner project folder:
 `python -X utf8 -m unittest discover -s tests -v`.
+
+## Phase 8A — Offline Wazuh JSON/NDJSON alert ingestion (no manager required)
+
+This stage intentionally supports **offline imports only**. It is ready to accept a future export of Wazuh manager `/var/ossec/logs/alerts/alerts.json`, where Wazuh stores alerts that meet its configured threshold, but it does **not** connect to a running manager, access a remote endpoint, or assert that a file is genuine Wazuh output.
+
+### How to use
+
+1. Pull the latest code and run the existing `start-soc.ps1` launcher.
+2. Open `http://127.0.0.1:8765/dashboard` → **Detections → C03 → Case Management**.
+3. Scroll to **Wazuh Alert Import — Phase 8**. Click **Load 3 demo alerts**. The imported-alert list should show 3 clearly-labelled **DEMO sample** records. Repeat the button: it must report **0 imported, 3 duplicates skipped**.
+4. Alternatively, choose a UTF-8 `.json`, `.jsonl`, `.ndjson` or `.txt` file in the upload control, then click **Import selected file**. Accepts one JSON object, an array of alert objects, or newline-delimited JSON alerts (one per line).
+5. Review the alert table and filter by source IP; refresh or restart to verify saved data remains in SQLite.
+
+**Sample alert structure** (illustrative only; not captured from a real manager):
+
+~~~json
+{"timestamp":"2026-12-01T10:05:00Z","id":"demo-0001","rule":{"id":"5710","level":8,"description":"Simulated SSH authentication failure","mitre":{"id":["T1110"]}},"agent":{"id":"001","name":"demo-linux"},"manager":{"name":"demo-manager"},"data":{"srcip":"192.0.2.80","srcuser":"demo-admin"},"location":"/var/log/auth.log"}
+~~~
+
+**Supported Wazuh-style fields:** `timestamp` (or `@timestamp`), `id`, `rule.id`, `rule.level`, `rule.description`, `rule.mitre.id`, `agent.id`, `agent.name`, `manager.name`, `data.srcip`, `data.srcuser` / `data.dstuser`, `location`. The original JSON structure is retained separately in the `imported_alerts.raw_json` database column for future processing (but is not directly displayed or downloaded through the API).
+
+**Safety and constraints:** maximum file size 1 MiB, maximum 250 alert objects per upload and 32 KiB per record. Each batch is validated **before** insertion; malformed records produce an error instead of partial import. Duplicate detection is by SHA-256 of canonicalised original JSON (identical records in subsequent imports are skipped). The table is read-only through this application, with a 100-row display limit, UTC date formatting, separate origins for **DEMO sample** and **File import · unverified**. Imported alerts do **not** automatically open incidents, change existing case statuses, perform active responses or merge with the 95 simulated events.
+
+**API endpoints** (local-only, no authentication, never expose publicly):
+- `GET /api/alerts/sample` — built-in synthetic three-alert demo JSON.
+- `POST /api/alerts/import` — JSON body `{"content":"<JSON, array, or NDJSON>","origin":"file-import"}` or `"origin":"sample"`, returns `received`, `imported`, `duplicates`.
+- `GET /api/alerts/imported` — newest 100 alert metadata records and total count.
+- `GET /api/alerts/imported?ip=192.0.2.80` — matching source-IP alert metadata.
+
+**Before adding a second laptop:** do not configure Wazuh API credentials or change network/firewall settings yet. Once a Wazuh manager has been installed, the next phase is a separately authenticated local-network transport, read-only ingestion, checkpoints, provenance and network security controls.
+
+Run all regression tests from the inner project folder:
+`python -X utf8 -m unittest discover -s tests -v`.
