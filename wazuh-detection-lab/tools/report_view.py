@@ -53,6 +53,13 @@ def render_report(incident, results_path: Path):
         "</div><p>"+h(f.get("narrative"))+"</p></article>"
         for f in incident.get("findings", [])
     ) or "<p>No analyst findings recorded.</p>"
+    linked_rows = "".join(
+        "<tr><td>#"+h(a.get("id"))+"</td><td>"+h(a.get("alert_time"))+
+        "</td><td>"+h(a.get("rule_id"))+" (level "+h(a.get("rule_level"))+
+        ")</td><td>"+h(a.get("description"))+"</td><td>"+h(a.get("source_ip"))+
+        "</td><td>"+h(a.get("origin"))+"</td><td>"+h(a.get("justification"))+
+        "</td></tr>" for a in incident.get("linked_imported_alerts", [])
+    ) or "<tr><td colspan='7'>No imported alerts linked by an analyst.</td></tr>"
     evidence_rows = "".join(
         "<tr><td>"+h(e.get("id"))+"</td><td>"+h(e.get("filename"))+
         "</td><td>"+h(e.get("kind"))+"</td><td>"+h(e.get("source_ip"))+
@@ -108,6 +115,9 @@ footer{border-top:1px solid #d8e4ef;padding-top:10px;margin-top:30px;font-size:1
 <h2>Registered evidence &amp; SHA-256 fingerprints</h2>
 <p class="muted">Fingerprints are recorded at evidence registration. Verify stored bytes in Case Management before relying on their integrity.</p>
 <table><thead><tr><th>ID</th><th>Name</th><th>Type</th><th>Source IP</th><th>Event ID</th><th>SHA-256</th></tr></thead><tbody>""" + evidence_rows + """</tbody></table>
+<h2>Analyst-linked imported alerts (unverified)</h2>
+<p>These alerts came from offline JSON imports, not authenticated manager telemetry. Links were explicitly created by an analyst and do not establish independent event authenticity.</p>
+<table><thead><tr><th>Alert ID</th><th>Time UTC</th><th>Rule</th><th>Description</th><th>Source IP</th><th>Origin</th><th>Link justification</th></tr></thead><tbody>""" + linked_rows + """</tbody></table>
 <h2>Analyst investigation findings</h2>""" + finding_rows + """
 <h2>Investigation activity &amp; analyst notes</h2>""" + activity_rows + """
 <h2>Recommended analyst follow-up</h2><p>Verify the identity, investigate relevant authentication and session records, validate alert fidelity, and document containment or closure decisions. This is generic analyst guidance, not an action already performed.</p>
