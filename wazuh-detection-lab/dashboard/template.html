@@ -585,7 +585,7 @@ async function loadCaseFindings(caseId){
  try{
   const result=await incidentRequest('/api/cases/'+encodeURIComponent(caseId)+'/findings');
   root.innerHTML=(result.findings||[]).length?result.findings.map(f=>
-   '<article class="investigation-finding"><strong>#'+f.id+' · '+esc(f.verdict)+'</strong><small>'+esc(f.created_at)+' · '+esc(f.analyst)+'</small><p>'+esc(f.narrative)+'</p><small>Evidence references: '+esc(f.evidence_refs.join(', ')||'None')+'</small></article>'
+   '<article class="investigation-finding"><strong>#'+f.id+' · '+esc(f.verdict)+'</strong><small>Recorded '+formatAuditTime(f.created_at)+' · '+esc(f.analyst)+'</small><p>'+esc(f.narrative)+'</p><small>Evidence references: '+esc(f.evidence_refs.join(', ')||'None')+'</small></article>'
   ).join(''):'<p class="view-note">No analyst findings recorded yet.</p>';
  }catch(err){root.textContent='Could not load findings: '+err.message}
 }
@@ -594,7 +594,7 @@ async function loadCaseEvidence(incidentId){
  try{
   const result=await incidentRequest('/api/cases/'+encodeURIComponent(incidentId)+'/evidence');
   const records=result.evidence||[];
-  holder.innerHTML=records.length?records.map(e=>'<article class="evidence-item"><div><strong>#'+e.id+' · '+esc(e.filename)+'</strong><small>'+esc(e.kind)+' · '+e.byte_size+' bytes · '+esc(e.created_at)+'</small><small>Source IP: '+esc(e.source_ip||'Not recorded')+' · Event ID: '+esc(e.event_id||'Not recorded')+'</small><small>SHA-256 <code>'+esc(e.sha256)+'</code></small><p>'+esc(e.description||'No description')+'</p></div><div class="incident-actions"><button type="button" data-verify-evidence="'+e.id+'">Verify SHA-256</button><a href="/api/cases/'+encodeURIComponent(incidentId)+'/evidence/'+e.id+'/download">Download bytes</a></div><p class="evidence-verify" id="evidenceVerify'+e.id+'"></p></article>').join(''):'<p class="view-note">No evidence registered yet.</p>';
+  holder.innerHTML=records.length?records.map(e=>'<article class="evidence-item"><div><strong>#'+e.id+' · '+esc(e.filename)+'</strong><small>'+esc(e.kind)+' · '+e.byte_size+' bytes · Registered '+formatAuditTime(e.created_at)+'</small><small>Source IP: '+esc(e.source_ip||'Not recorded')+' · Event ID: '+esc(e.event_id||'Not recorded')+'</small>'+(e.captured_at?'<small>Captured '+formatAuditTime(e.captured_at)+'</small>':'')+'<small>SHA-256 <code>'+esc(e.sha256)+'</code></small><p>'+esc(e.description||'No description')+'</p></div><div class="incident-actions"><button type="button" data-verify-evidence="'+e.id+'">Verify SHA-256</button><a href="/api/cases/'+encodeURIComponent(incidentId)+'/evidence/'+e.id+'/download">Download bytes</a></div><p class="evidence-verify" id="evidenceVerify'+e.id+'"></p></article>').join(''):'<p class="view-note">No evidence registered yet.</p>';
   holder.querySelectorAll('[data-verify-evidence]').forEach(btn=>btn.onclick=async()=>{
    const eid=btn.dataset.verifyEvidence, out=$('#evidenceVerify'+eid);btn.disabled=true;
    try{const result=await incidentRequest('/api/cases/'+encodeURIComponent(incidentId)+'/evidence/'+eid+'/verify');
