@@ -316,6 +316,25 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 .wazuh-import-table-scroll th,.wazuh-import-table-scroll td{padding:10px;border-bottom:1px solid #dfe9f4;text-align:left;vertical-align:top}
 .wazuh-import-table-scroll th{position:sticky;top:0;background:#e5effa;color:#21486c}
 .wazuh-import-table-scroll small{display:block;font-size:11px;color:#6d8297;margin-top:4px}
+
+/* Phase 8B alert investigation and incident linking */
+.wazuh-import-table-scroll table{min-width:1200px;table-layout:fixed}
+.wazuh-import-table-scroll td{white-space:normal;overflow-wrap:anywhere}
+.wazuh-table-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0}.wazuh-table-header a{font-size:12px;font-weight:700}
+.wazuh-alert-open{border:0;background:transparent;padding:0;text-align:left;color:#16466e;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+.wazuh-alert-detail,.wazuh-linked-case{background:white;border:1px solid #cddfeb;border-radius:13px;padding:17px;margin:18px 0;overflow-wrap:anywhere}
+.wazuh-alert-detail:empty{display:none}
+.wazuh-alert-detail h4,.wazuh-linked-case h3{color:#18466e;margin:10px 0}
+.wazuh-detail-meta,.wazuh-link-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0}
+.wazuh-detail-meta>div{background:#f4f8fc;border:1px solid #dde8f2;border-radius:8px;padding:11px;color:#31536f;font-size:12px}
+.wazuh-detail-meta b{display:block;margin-bottom:6px;color:#204c71}
+.wazuh-full-json summary{font-weight:700;cursor:pointer;color:#194b78}
+.wazuh-full-json pre{max-height:350px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#12273b;color:#e1edfa;padding:13px;border-radius:9px;font-size:11px}
+.wazuh-link-controls label,.wazuh-link-reason{display:flex;flex-direction:column;gap:6px;color:#31536e;font-weight:700;font-size:12px}
+.wazuh-link-controls input,.wazuh-link-controls select,.wazuh-link-reason textarea{min-width:0;width:100%;padding:10px;border:1px solid #b7cce0;background:white;color:#1b4061;border-radius:8px;font:inherit}
+#wazuhLinkButton,.wazuh-linked-record button{background:#19456d;border:0;color:white;border-radius:8px;padding:10px 14px;cursor:pointer;font-weight:700;margin-top:9px}
+.wazuh-linked-record,.wazuh-link-existing{background:#f5f9fd;border:1px solid #d7e2ee;border-radius:10px;padding:12px;margin:10px 0}
+.wazuh-linked-record small{display:block;color:#71879a;margin:6px 0}.wazuh-linked-record p,.wazuh-link-existing p{font-size:12px;color:#315571}
 </style>
 </head>
 <body>
