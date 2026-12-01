@@ -225,6 +225,66 @@ class CaseServerTest(unittest.TestCase):
         self.assertEqual(case["activity"][0]["detail"], "Previously saved evidence")
         self.request("/api/cases/INC-0C03", "PATCH", {"status": "Triaged"})
 
+    def test_phase8b_alert_drilldown_manual_link_report_and_csv(self):
+        result = self.request("/api/alerts/sample")
+        self.request("/api/alerts/import", "POST",
+                     {"content": result["content"], "origin": "sample"})
+        detail = self.request("/api/alerts/imported/1")
+        self.assertEqual(detail["rule_id"], "5710")
+        self.assertEqual(detail["raw_alert"]["id"], "demo-0001")
+        self.assertEqual(detail["linked_incidents"], [])
+        link = self.request("/api/alerts/imported/1/link", "POST", {
+            "incident_id": "INC-0C03",
+            "justification": "This illustrative SSH event belongs to the same lab investigation.",
+            "actor": "Lab analyst"
+        })["link"]
+        self.assertEqual(link["imported_alert_id"], 1)
+        linked = self.request("/api/cases/INC-0C03/imported-alerts")["alerts"]
+        self.assertEqual(len(linked), 1)
+        self.assertEqual(linked[0]["actor"], "Lab analyst")
+        self.assertEqual(self.request("/api/cases/INC-0C03")["linked_imported_alerts"][0]["id"], 1)
+        self.assertEqual(self.request("/api/alerts/imported/1")["linked_incidents"][0]["incident_id"], "INC-0C03")
+        self.assertTrue(any(a["action"] == "Imported alert linked" for a in
+                            self.request("/api/cases/INC-0C03")["activity"]))
+        with urlopen(self.base + "/reports/INC-0C03", timeout=5) as response:
+            report = response.read().decode("utf-8")
+        self.assertIn("Analyst-linked imported alerts", report)
+        self.assertIn("This illustrative SSH event", report)
+        with urlopen(self.base + "/api/alerts/imported.csv", timeout=5) as response:
+            csv_data = response.read().decode("utf-8-sig")
+        self.assertIn("demo-0001", csv_data)
+        mod.init_database()
+        self.assertEqual(len(self.request("/api/cases/INC-0C03/imported-alerts")["alerts"]), 1)
+
+    def test_phase8b_reject_duplicate_short_reason_closed_and_missing_alert(self):
+        sample = self.request("/api/alerts/sample")
+        self.request("/api/alerts/import", "POST",
+                     {"content": sample["content"], "origin": "sample"})
+        path = "/api/alerts/imported/2/link"
+        good = {"incident_id": "INC-0C03",
+                "justification": "This simulated record relates to the current case."}
+        with self.assertRaises(HTTPError) as short:
+            self.request(path, "POST", dict(good, justification="brief"))
+        self.assertEqual(short.exception.code, 400)
+        self.request(path, "POST", good)
+        with self.assertRaises(HTTPError) as duplicate:
+            self.request(path, "POST", good)
+        self.assertEqual(duplicate.exception.code, 400)
+        with self.assertRaises(HTTPError) as unknown:
+            self.request("/api/alerts/imported/999/link", "POST", good)
+        self.assertEqual(unknown.exception.code, 404)
+        with self.assertRaises(HTTPError) as badcase:
+            self.request(path, "POST", dict(good, incident_id="INC-9999"))
+        self.assertEqual(badcase.exception.code, 404)
+        with mod.connect() as db:
+            db.execute("UPDATE incidents SET status='Closed' WHERE id='INC-0C03'")
+        with self.assertRaises(HTTPError) as closed:
+            self.request("/api/alerts/imported/3/link", "POST", good)
+        self.assertEqual(closed.exception.code, 400)
+        with self.assertRaises(HTTPError) as missingdetail:
+            self.request("/api/alerts/imported/999")
+        self.assertEqual(missingdetail.exception.code, 404)
+
     def test_phase8_offline_wazuh_import_dedup_and_persistence(self):
         route = "/api/alerts/import"
         sample = self.request("/api/alerts/sample")
