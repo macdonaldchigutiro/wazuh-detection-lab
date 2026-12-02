@@ -16,6 +16,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 from report_view import render_report
+from ingestion_monitor import history as ingestion_history, correlation as ingestion_correlation
+from manager_readiness import status as manager_readiness_status
 from alert_import import initialize as init_alert_import, import_text as import_alert_text, listing as imported_alert_listing, sample_text as alert_sample_text, alert_detail, linked_alerts, link_alert
 from investigation import initialize as init_investigation, list_findings, save_finding, build_investigation
 from evidence_store import initialize as init_evidence, prepare as prepare_evidence, register as register_evidence, list_for_case as list_evidence, get_record as get_evidence, public_record as evidence_public, verify as verify_evidence
@@ -285,6 +287,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.wfile.write(payload)
         if route == "/api/health":
             return self.send_json({"status": "ok", "mode": "local-simulation", "database": "SQLite"})
+        if route == "/api/ingestion/history":
+            with connect() as db:
+                return self.send_json(ingestion_history(db))
+        if route == "/api/ingestion/correlation":
+            try:
+                ip = parse_qs(urlparse(self.path).query).get("ip", [""])[0].strip()
+                with connect() as db:
+                    return self.send_json(ingestion_correlation(db, ip))
+            except ValueError as exc:
+                return self.send_json({"error": str(exc)}, 400)
+        if route == "/api/ingestion/manager-readiness":
+            return self.send_json(manager_readiness_status())
         if route == "/api/alerts/sample":
             return self.send_json({"content": alert_sample_text(), "mode": "sample"})
         if route == "/api/alerts/imported":
@@ -565,12 +579,12 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/api/alerts/import":
             try:
                 body = self.read_body(max_size=1150000)
-                if set(body) != {"content", "origin"}:
-                    raise ValueError("Provide content and origin")
+                if not isinstance(body, dict) or not {"content", "origin"} <= set(body) or set(body) - {"content", "origin", "source_name"}:
+                    raise ValueError("Provide content, origin and optional source_name")
                 if not isinstance(body["content"], str):
                     raise ValueError("Import content must be text")
                 with connect() as db:
-                    result = import_alert_text(db, body["content"], body["origin"])
+                    result = import_alert_text(db, body["content"], body["origin"], body.get("source_name", ""))
                 return self.send_json(result, 201)
             except (ValueError, json.JSONDecodeError, UnicodeDecodeError) as exc:
                 return self.send_json({"error": str(exc)}, 400)
