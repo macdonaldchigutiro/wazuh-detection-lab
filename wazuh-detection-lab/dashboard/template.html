@@ -381,6 +381,19 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 .analyst-finding button,.analyst-filter button{padding:10px 14px;border-radius:8px;border:0;background:#19466f;color:white;cursor:pointer;font-weight:700;margin-top:8px}
 .analyst-finding button:disabled{opacity:.5}.analyst-escalation{border-top:1px solid #dbe5ee;margin-top:16px;padding-top:13px}
 .analyst-history pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;background:#eef5fb;padding:9px;border-radius:8px}
+
+/* Navigation for long case-management pages */
+.case-quick-nav{margin:14px 0 18px;padding:14px 16px;background:#edf5fc;border:1px solid #bcd3e8;border-radius:12px;scroll-margin-top:120px}
+.case-quick-nav>strong{display:block;color:#17456d;margin-bottom:10px;font-size:14px}
+.case-quick-links{display:flex;gap:8px;flex-wrap:wrap}
+.case-quick-links button{border:1px solid #b6cee4;background:white;border-radius:8px;color:#164870;padding:9px 12px;font-weight:700;font-size:12px;cursor:pointer;line-height:1.3}
+.case-quick-links button:hover,.case-quick-links button:focus-visible{background:#dbeaf7;outline-offset:2px}
+.case-quick-links button[data-case-jump="analystRuleHistory"]{background:#174870;color:white;border-color:#174870}
+.jump-section-heading,#analystPhase10,#detectionPhase9,#ingestionPhase8c,#activity-history{scroll-margin-top:105px}
+.case-section-help{font-size:11px;font-weight:400;color:#668099;margin-left:8px}
+.case-jump-flash{animation:case-jump-outline 1.7s ease-out}
+@keyframes case-jump-outline{0%{outline:3px solid #327fae;outline-offset:6px;background:#e8f4ff}100%{outline:3px solid transparent;outline-offset:0;background:transparent}}
+@media(prefers-reduced-motion:reduce){.case-jump-flash{animation:none}}
 </style>
 </head>
 <body>
@@ -553,6 +566,7 @@ function renderPersistentCase(c){
  const root=$('#persistentCaseBody');
  const opts=(values,current)=>values.map(v=>'<option value="'+esc(v)+'"'+(current===v?' selected':'')+'>'+esc(v)+'</option>').join('');
  root.innerHTML='<div class="incident-toolbar"><div><strong>'+esc(c.id+' — '+c.title)+'</strong><small>'+esc(c.case_id)+' · Last updated '+formatAuditTime(c.updated_at)+'</small></div><span class="pill '+(c.status==='Resolved'?'pass':'')+'">'+esc(c.status)+'</span></div>'
+  +'<nav class="case-quick-nav" aria-label="Case Management quick navigation"><strong>Jump to section</strong><div class="case-quick-links"><button type="button" data-case-jump="analystPhase10">Investigation queue</button><button type="button" data-case-jump="analystRuleHistory">Rule tuning history</button><button type="button" data-case-jump="analystReviewAudit">Analyst review audit</button><button type="button" data-case-jump="detectionPhase9">Detection rules</button><button type="button" data-case-jump="ingestionPhase8c">Import monitoring</button><button type="button" data-case-jump="activity-history">Incident activity</button></div></nav>'
   +'<div class="incident-fields"><label>Status<select id="incidentStatus">'+opts(allowedNextStatuses(c.status),c.status)+'</select></label><label>Priority<select id="incidentPriority">'+opts(['P1','P2','P3','P4'],c.priority||'P3')+'</select></label><label>Severity<select id="incidentSeverity">'+opts(['Low','Medium','High','Critical'],c.severity)+'</select></label><label>Assigned analyst<input id="incidentAssignee" maxlength="100" value="'+esc(c.assignee)+'" placeholder="Analyst name"></label></div>'
   +'<div class="incident-workflow"><strong>Response workflow</strong><p>New → Triaged → Investigating → Contained → Resolved → Closed. Existing Open cases enter at Triaged. Resolution requires notes; closure requires a reason. Reopening requires justification.</p></div>'
   +'<div class="incident-fields"><label>Resolution notes<textarea id="incidentResolution" maxlength="4000" rows="3" placeholder="Document findings and remediation...">'+esc(c.resolution_note||'')+'</textarea></label><label>Closure reason<textarea id="incidentClosure" maxlength="4000" rows="3" placeholder="Required when closing an incident...">'+esc(c.closure_reason||'')+'</textarea></label><label>Previous reopen reason<textarea readonly rows="3" placeholder="No previous reopening recorded">'+esc(c.reopen_reason||'')+'</textarea></label><label>New reopen reason<textarea id="incidentReopen" maxlength="4000" rows="3" placeholder="Required for each reopening..."></textarea></label></div>'
@@ -565,7 +579,7 @@ function renderPersistentCase(c){
   +'<p id="wazuhImportMessage" class="incident-message" role="status" aria-live="polite"></p>'
   +'<section class="analyst-phase10" id="analystPhase10"><h3>SOC Analyst Investigation Queue <small>Phase 10 · offline/manual</small></h3><p class="view-note">Review explainable detection findings, record your verdict and manually escalate with reasons. Imported files remain unverified. Nothing creates or changes incidents automatically.</p><div id="analystPhase10Metrics">Loading review metrics…</div>'
   +'<div class="analyst-filter"><label>Priority<select id="analystQueuePriority"><option value="">All priorities</option><option>P1</option><option>P2</option><option>P3</option><option>P4</option></select></label><label>Review status<select id="analystQueueStatus"><option value="">All statuses</option><option>Pending review</option><option>Reviewed</option></select></label><button type="button" id="analystQueueApply">Filter queue</button></div>'
-  +'<p id="analystPhase10Message" class="incident-message" role="status"></p><div id="analystPhase10Queue">Loading investigation queue…</div><h4>Detection rule tuning history</h4><div id="analystPhase10Changes">Loading rule history…</div><h4>Analyst review audit</h4><div id="analystPhase10History">Loading review history…</div></section>'
+  +'<p id="analystPhase10Message" class="incident-message" role="status"></p><div id="analystPhase10Queue">Loading investigation queue…</div><h4 id="analystRuleHistory" class="jump-section-heading">Detection rule tuning history <span class="case-section-help">Saved threshold changes and old/new values</span></h4><div id="analystPhase10Changes">Loading rule history…</div><h4 id="analystReviewAudit" class="jump-section-heading">Analyst review audit</h4><div id="analystPhase10History">Loading review history…</div></section>'
   +'<section class="detection-phase9" id="detectionPhase9"><h3>Detection Engineering &amp; Triage <small>Phase 9 · offline advisory</small></h3><p class="view-note">Adjust local detection thresholds, inspect exact alert evidence, and review suggested severity/priority. No incident changes or automated response actions are made.</p>'
   +'<div id="detectionPhase9Summary">Loading rule evaluation…</div><p id="detectionPhase9Message" role="status" class="incident-message"></p><h4>Customisable detection rules</h4><div id="detectionPhase9Rules">Loading detection rules…</div>'
   +'<h4>Detection results &amp; triage suggestions</h4><div id="detectionPhase9Findings">Loading rule matches…</div>'
@@ -590,6 +604,10 @@ function renderPersistentCase(c){
   +'<div id="evidenceRecords" class="evidence-records">Loading evidence…</div></section>'
   +'<section class="wazuh-linked-case"><h3>Linked imported alerts</h3><div id="wazuhLinkedCaseRecords">Loading linked alerts…</div></section>'
   +'<h3 id="activity-history" class="incident-history-heading">Activity History</h3><ol class="incident-history">'+(c.activity.length?c.activity.map(a=>'<li><strong>'+esc(a.action)+'</strong>'+formatAuditTime(a.recorded_at)+'<p>'+esc(a.detail)+'</p></li>').join(''):'<li>No activity recorded yet.</li>')+'</ol>';
+ root.querySelectorAll('[data-case-jump]').forEach(button=>button.onclick=()=>{
+   const target=root.querySelector('#'+button.dataset.caseJump);
+   if(target){target.scrollIntoView({behavior:'smooth',block:'start'});target.classList.remove('case-jump-flash');void target.offsetWidth;target.classList.add('case-jump-flash')}
+ });
  $('#incidentSave').onclick=async()=>{
    const b=$('#incidentSave');b.disabled=true;
    try{
