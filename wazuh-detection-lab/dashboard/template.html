@@ -335,6 +335,24 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 #wazuhLinkButton,.wazuh-linked-record button{background:#19456d;border:0;color:white;border-radius:8px;padding:10px 14px;cursor:pointer;font-weight:700;margin-top:9px}
 .wazuh-linked-record,.wazuh-link-existing{background:#f5f9fd;border:1px solid #d7e2ee;border-radius:10px;padding:12px;margin:10px 0}
 .wazuh-linked-record small{display:block;color:#71879a;margin:6px 0}.wazuh-linked-record p,.wazuh-link-existing p{font-size:12px;color:#315571}
+
+/* Phase 8C ingestion controls */
+.ingestion-phase8c{background:#f4f8fd;border:1px solid #c5d7e8;border-radius:14px;padding:18px;margin:22px 0}
+.ingestion-phase8c h3{font-size:18px;color:#1a436b;margin:0 0 8px}.ingestion-phase8c h3 small{font-size:11px;color:#6d829a}
+.ingestion-phase8c h4{margin:14px 0;color:#234c70}
+.ingestion-monitor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.ingestion-monitor-grid>div{min-width:0}
+#ingestionHistory,#ingestionCheckpoints,#ingestionCorrelation{max-height:410px;overflow:auto}
+.ingestion-run,.ingestion-correlated{background:white;border:1px solid #d1e0ed;border-radius:10px;padding:12px;margin:8px 0;overflow-wrap:anywhere}
+.ingestion-run small,.ingestion-correlated small{display:block;font-size:11px;color:#667e97;margin-top:6px}
+.ingestion-correlated details{margin-top:8px;font-size:12px}.ingestion-correlated summary{cursor:pointer;color:#204f76}
+.ingestion-correlated p{padding:7px 0;border-bottom:1px solid #e4ecf5;font-size:12px}
+.ingestion-controls{display:flex;align-items:end;gap:9px;flex-wrap:wrap;margin:10px 0}
+.ingestion-controls label{display:flex;flex:1 1 230px;flex-direction:column;gap:7px;font-size:12px;font-weight:700}
+.ingestion-controls input{padding:10px;border:1px solid #bdcfe1;background:white;border-radius:9px}
+.ingestion-controls button{padding:11px 14px;border-radius:9px;border:0;background:#18456f;color:white;cursor:pointer;font-weight:700}
+#ingestionManagerReadiness{background:white;border:1px solid #d1dfeb;border-radius:10px;padding:13px}
+#ingestionManagerReadiness ul{padding-left:20px;color:#315470;font-size:12px}
 </style>
 </head>
 <body>
@@ -517,6 +535,10 @@ function renderPersistentCase(c){
   +'<p class="view-note">Import Wazuh alerts.json records as JSON, JSON arrays or NDJSON, or try the labelled demo sample. This does not connect to a Wazuh manager and will not create incidents automatically. Existing simulation and imported records stay separate.</p>'
   +'<div class="wazuh-import-actions"><label>Choose Wazuh JSON/NDJSON file (max 1 MiB, 250 records)<input id="wazuhImportFile" type="file" accept=".json,.jsonl,.ndjson,.txt,application/json"></label><button id="wazuhImportButton" type="button">Import selected file</button><button id="wazuhSampleButton" type="button">Load 3 demo alerts</button></div>'
   +'<p id="wazuhImportMessage" class="incident-message" role="status" aria-live="polite"></p>'
+  +'<section class="ingestion-phase8c" id="ingestionPhase8c"><h3>Ingestion Monitoring <small>Phase 8C · offline only</small></h3><p class="view-note">Review file-import history, per-source checkpoints, correlated source IPs and manager readiness. These are not live Wazuh manager polling cursors.</p>'
+  +'<div class="ingestion-monitor-grid"><div><h4>Import history</h4><div id="ingestionHistory">Loading import history…</div></div><div><h4>Source checkpoints</h4><div id="ingestionCheckpoints">Loading checkpoints…</div></div></div>'
+  +'<h4>Imported alert correlation</h4><div class="ingestion-controls"><label>Source IP filter<input id="ingestionCorrelationIp" placeholder="Optional source IP"></label><button type="button" id="ingestionCorrelationFilter">Correlate</button><button type="button" id="ingestionCorrelationClear">Clear</button></div><div id="ingestionCorrelation">Loading source correlation…</div>'
+  +'<h4>Manager connection readiness</h4><div id="ingestionManagerReadiness">Loading readiness…</div></section>'
   +'<div class="wazuh-import-actions"><label>Filter imported alerts by source IP<input id="wazuhImportedIp" placeholder="e.g. 192.0.2.80"></label><button id="wazuhImportedSearch" type="button">Filter</button><button id="wazuhImportedClear" type="button">Clear</button></div><div id="wazuhImportedResults">Loading imported alerts…</div><div id="wazuhAlertDetail" class="wazuh-alert-detail"></div></section>'
   +'<section class="investigation-panel" id="investigationPanel"><h3>Investigation &amp; Threat Context <small>Phase 7 · offline lab</small></h3>'
   +'<p class="view-note">Explore synthetic authentication events, correlate source IPs across lab cases, inspect mapped MITRE ATT&amp;CK techniques and record evidence-backed analyst findings. No online reputation checks or live Wazuh data.</p>'
@@ -546,9 +568,9 @@ function renderPersistentCase(c){
   if(!file){message.textContent='Choose a Wazuh JSON or NDJSON file first.';message.className='incident-message error';return}
   if(file.size>1048576){message.textContent='File is larger than the 1 MiB import limit.';message.className='incident-message error';return}
   button.disabled=true;
-  try{const content=await file.text();const result=await incidentRequest('/api/alerts/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content,origin:'file-import'})});
+  try{const content=await file.text();const result=await incidentRequest('/api/alerts/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content,origin:'file-import',source_name:file.name})});
    message.textContent='File processed: '+result.imported+' imported, '+result.duplicates+' duplicates skipped of '+result.received+' alerts. Imported data has not been verified against a manager.';
-   message.className='incident-message success';input.value='';await loadImportedWazuhAlerts();
+   message.className='incident-message success';input.value='';await loadImportedWazuhAlerts();await loadIngestionMonitoring();
   }catch(err){message.textContent='Import rejected: '+err.message;message.className='incident-message error'}
   finally{button.disabled=false}
  };
@@ -557,13 +579,16 @@ function renderPersistentCase(c){
   try{const sample=await incidentRequest('/api/alerts/sample');
    const result=await incidentRequest('/api/alerts/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:sample.content,origin:'sample'})});
    message.textContent='DEMO sample: '+result.imported+' alerts imported, '+result.duplicates+' already stored. These records are synthetic, not live Wazuh alerts.';
-   message.className='incident-message success';await loadImportedWazuhAlerts();
+   message.className='incident-message success';await loadImportedWazuhAlerts();await loadIngestionMonitoring();
   }catch(err){message.textContent='Demo import failed: '+err.message;message.className='incident-message error'}
   finally{button.disabled=false}
  };
  $('#wazuhImportedSearch').onclick=()=>loadImportedWazuhAlerts($('#wazuhImportedIp').value.trim());
  $('#wazuhImportedClear').onclick=()=>{$('#wazuhImportedIp').value='';loadImportedWazuhAlerts()};
  loadImportedWazuhAlerts();
+ loadIngestionMonitoring();
+ $('#ingestionCorrelationFilter').onclick=()=>loadIngestionCorrelation($('#ingestionCorrelationIp').value.trim());
+ $('#ingestionCorrelationClear').onclick=()=>{$('#ingestionCorrelationIp').value='';loadIngestionCorrelation()};
  loadCaseLinkedImportedAlerts(c.id);
  $('#investigationSearch').onclick=()=>loadCaseInvestigation(c.id,$('#investigationIp').value.trim());
  $('#investigationReset').onclick=()=>{ $('#investigationIp').value='';loadCaseInvestigation(c.id,'') };
@@ -655,6 +680,33 @@ async function loadCaseLinkedImportedAlerts(caseId){
   root.innerHTML=(result.alerts||[]).length?result.alerts.map(a=>'<article class="wazuh-linked-record"><strong>Alert #'+a.id+' — '+esc(a.description)+'</strong><small>Rule '+esc(a.rule_id)+' · '+formatAuditTime(a.alert_time)+' · '+esc(a.origin==='sample'?'DEMO sample':'File import · unverified')+'</small><p>Link justification: '+esc(a.justification)+'</p><button type="button" data-linked-alert="'+a.id+'">View alert details</button></article>').join(''):'<p class="view-note">No imported alerts linked to this incident yet.</p>';
   root.querySelectorAll('[data-linked-alert]').forEach(btn=>btn.onclick=()=>{const panel=$('#wazuhImportPanel');if(panel)panel.scrollIntoView({block:'start'});openImportedWazuhAlert(Number(btn.dataset.linkedAlert))});
  }catch(e){root.textContent='Unable to load linked alerts: '+e.message}
+}
+async function loadIngestionMonitoring(){
+ await Promise.all([loadIngestionHistory(),loadIngestionCorrelation(),loadManagerReadiness()]);
+}
+async function loadIngestionHistory(){
+ const runs=$('#ingestionHistory'),checkpoints=$('#ingestionCheckpoints');if(!runs||!checkpoints)return;
+ try{
+  const r=await incidentRequest('/api/ingestion/history');
+  runs.innerHTML=(r.runs||[]).length?r.runs.map(x=>'<article class="ingestion-run"><strong>#'+x.id+' · '+esc(x.source_key)+'</strong><small>'+formatAuditTime(x.processed_at)+'</small><small>'+x.imported+' new · '+x.duplicates+' duplicates · '+x.received+' received</small><small>SHA-256 '+esc(x.file_sha256)+'</small></article>').join(''):'<p class="view-note">No recorded import runs yet (older imports predate Phase 8C).</p>';
+  checkpoints.innerHTML=(r.checkpoints||[]).length?r.checkpoints.map(x=>'<article class="ingestion-run"><strong>'+esc(x.source_key)+'</strong><small>Last run #'+x.last_import_run_id+' · '+formatAuditTime(x.processed_at)+'</small><small>Last database row #'+x.last_alert_row_id+'</small><small>Last file SHA-256 '+esc(x.last_file_sha256)+'</small></article>').join(''):'<p class="view-note">No checkpoints recorded yet.</p>';
+ }catch(e){runs.textContent='History unavailable: '+e.message;checkpoints.textContent='Checkpoints unavailable'}
+}
+async function loadIngestionCorrelation(ip=''){
+ const root=$('#ingestionCorrelation');if(!root)return;
+ try{
+  const r=await incidentRequest('/api/ingestion/correlation'+(ip?'?ip='+encodeURIComponent(ip):''));
+  root.innerHTML='<p class="view-note">'+r.total_groups+' matching IP groups. Grouping is by exact IP; it does not prove identity or malicious activity.</p>'
+  +((r.groups||[]).length?r.groups.map(g=>'<article class="ingestion-correlated"><strong>'+esc(g.source_ip)+' · '+g.total_alerts+' alerts</strong><small>Max rule level: '+g.max_rule_level+' · Accounts: '+esc(g.accounts.join(', ')||'—')+'</small><small>Agents: '+esc(g.agents.join(', ')||'—')+' · Linked cases: '+esc(g.linked_incidents.join(', ')||'none')+'</small><small>'+formatAuditTime(g.first_seen)+' — '+formatAuditTime(g.last_seen)+'</small><small>Rule IDs: '+esc(g.rule_ids.join(', '))+' · Sources: '+esc(g.origins.join(', '))+'</small><details><summary>Related alerts ('+g.alerts.length+' shown)</summary>'+g.alerts.map(a=>'<p>#'+a.id+' · '+formatAuditTime(a.alert_time)+' · Level '+a.rule_level+' · '+esc(a.description)+'</p>').join('')+'</details></article>').join(''):'<p class="view-note">No matching source IPs.</p>');
+ }catch(e){root.textContent='Correlation unavailable: '+e.message}
+}
+async function loadManagerReadiness(){
+ const root=$('#ingestionManagerReadiness');if(!root)return;
+ try{
+  const r=await incidentRequest('/api/ingestion/manager-readiness');
+  root.innerHTML='<p><strong>Offline-only: manager connection disabled</strong></p><p class="view-note">Network requests performed: '+r.network_requests_performed+'. TLS verification required for any future collector. Credentials are not displayed or stored here.</p><p class="view-note">'+esc(r.readiness)+'</p>'
+  +'<ul>'+r.next_steps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
+ }catch(e){root.textContent='Readiness check unavailable: '+e.message}
 }
 async function loadImportedWazuhAlerts(ip=''){
  const root=$('#wazuhImportedResults');if(!root)return;
