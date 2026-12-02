@@ -535,6 +535,10 @@ function renderPersistentCase(c){
   +'<p class="view-note">Import Wazuh alerts.json records as JSON, JSON arrays or NDJSON, or try the labelled demo sample. This does not connect to a Wazuh manager and will not create incidents automatically. Existing simulation and imported records stay separate.</p>'
   +'<div class="wazuh-import-actions"><label>Choose Wazuh JSON/NDJSON file (max 1 MiB, 250 records)<input id="wazuhImportFile" type="file" accept=".json,.jsonl,.ndjson,.txt,application/json"></label><button id="wazuhImportButton" type="button">Import selected file</button><button id="wazuhSampleButton" type="button">Load 3 demo alerts</button></div>'
   +'<p id="wazuhImportMessage" class="incident-message" role="status" aria-live="polite"></p>'
+  +'<section class="detection-phase9" id="detectionPhase9"><h3>Detection Engineering &amp; Triage <small>Phase 9 · offline advisory</small></h3><p class="view-note">Adjust local detection thresholds, inspect exact alert evidence, and review suggested severity/priority. No incident changes or automated response actions are made.</p>'
+  +'<div id="detectionPhase9Summary">Loading rule evaluation…</div><h4>Customisable detection rules</h4><div id="detectionPhase9Rules">Loading detection rules…</div>'
+  +'<h4>Detection results &amp; triage suggestions</h4><div id="detectionPhase9Findings">Loading rule matches…</div>'
+  +'<h4>Labelled test performance</h4><div id="detectionPhase9Benchmark">Loading synthetic fixture benchmark…</div></section>'
   +'<section class="ingestion-phase8c" id="ingestionPhase8c"><h3>Ingestion Monitoring <small>Phase 8C · offline only</small></h3><p class="view-note">Review file-import history, per-source checkpoints, correlated source IPs and manager readiness. These are not live Wazuh manager polling cursors.</p>'
   +'<div class="ingestion-monitor-grid"><div><h4>Import history</h4><div id="ingestionHistory">Loading import history…</div></div><div><h4>Source checkpoints</h4><div id="ingestionCheckpoints">Loading checkpoints…</div></div></div>'
   +'<h4>Imported alert correlation</h4><div class="ingestion-controls"><label>Source IP filter<input id="ingestionCorrelationIp" placeholder="Optional source IP"></label><button type="button" id="ingestionCorrelationFilter">Correlate</button><button type="button" id="ingestionCorrelationClear">Clear</button></div><div id="ingestionCorrelation">Loading source correlation…</div>'
@@ -571,6 +575,7 @@ function renderPersistentCase(c){
   try{const content=await file.text();const result=await incidentRequest('/api/alerts/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content,origin:'file-import',source_name:file.name})});
    message.textContent='File processed: '+result.imported+' imported, '+result.duplicates+' duplicates skipped of '+result.received+' alerts. Imported data has not been verified against a manager.';
    message.className='incident-message success';input.value='';await loadImportedWazuhAlerts();await loadIngestionMonitoring();
+ loadDetectionEngineering();
   }catch(err){message.textContent='Import rejected: '+err.message;message.className='incident-message error'}
   finally{button.disabled=false}
  };
