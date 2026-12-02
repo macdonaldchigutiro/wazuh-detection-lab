@@ -225,6 +225,64 @@ class CaseServerTest(unittest.TestCase):
         self.assertEqual(case["activity"][0]["detail"], "Previously saved evidence")
         self.request("/api/cases/INC-0C03", "PATCH", {"status": "Triaged"})
 
+    def test_phase9_explainable_detections_and_fixture_metrics(self):
+        demo = self.request("/api/alerts/sample")["content"]
+        self.request("/api/alerts/import", "POST", {"content": demo, "origin": "sample"})
+        data = self.request("/api/detection-engineering/overview")
+        self.assertEqual(data["evaluated_alerts"], 3)
+        self.assertTrue(data["read_only"])
+        self.assertEqual(data["summary"]["rules_enabled"], 3)
+        self.assertEqual(len(data["rules"]), 3)
+        self.assertTrue(any(f["rule_id"] == "DE-002" for f in data["findings"]))
+        self.assertFalse(any(f["rule_id"] == "DE-001" for f in data["findings"]))
+        success = next(f for f in data["findings"] if f["rule_id"] == "DE-002")
+        self.assertEqual(len(success["alert_ids"]), 3)
+        self.assertEqual(success["priority"], "P2")
+        self.assertTrue(success["advisory_only"])
+        self.assertEqual(success["source_ip"], "192.0.2.80")
+        benchmark = self.request("/api/detection-engineering/benchmark")
+        self.assertEqual(benchmark["mode"], "labelled-demo-fixture")
+        self.assertEqual(benchmark["total"], 6)
+        self.assertEqual(benchmark["true_positives"], 3)
+        self.assertEqual(benchmark["false_positives"], 1)
+        self.assertEqual(benchmark["true_negatives"], 2)
+        self.assertEqual(benchmark["false_negatives"], 0)
+        self.assertEqual(self.request("/api/cases/INC-0C03")["priority"], "P2")
+
+    def test_phase9_rule_tuning_persistence_and_safe_limits(self):
+        demo = self.request("/api/alerts/sample")["content"]
+        self.request("/api/alerts/import", "POST", {"content": demo, "origin": "sample"})
+        path = "/api/detection-engineering/rules/DE-001"
+        changed = self.request(path, "PATCH", {
+            "minimum_events": 2, "window_seconds": 120,
+            "suggested_priority": "P1", "enabled": True})["rule"]
+        self.assertEqual(changed["minimum_events"], 2)
+        self.assertEqual(changed["suggested_priority"], "P1")
+        findings = self.request("/api/detection-engineering/overview")["findings"]
+        self.assertTrue(any(f["rule_id"] == "DE-001" and f["priority"] == "P1"
+                            for f in findings))
+        # Recommendations never mutate case metadata.
+        self.assertEqual(self.request("/api/cases/INC-0C03")["priority"], "P2")
+        mod.init_database()
+        rows = self.request("/api/detection-engineering/rules")["rules"]
+        self.assertEqual(next(r for r in rows if r["id"] == "DE-001")["minimum_events"], 2)
+        with self.assertRaises(HTTPError) as invalid:
+            self.request(path, "PATCH", {"minimum_events": 0})
+        self.assertEqual(invalid.exception.code, 400)
+        with self.assertRaises(HTTPError) as invalid_type:
+            self.request(path, "PATCH", {"enabled": "false"})
+        self.assertEqual(invalid_type.exception.code, 400)
+        with self.assertRaises(HTTPError) as forbidden:
+            self.request(path, "PATCH", {"rule_type": "arbitrary_python"})
+        self.assertEqual(forbidden.exception.code, 400)
+        with self.assertRaises(HTTPError) as unknown:
+            self.request("/api/detection-engineering/rules/NOT-A-RULE", "PATCH",
+                         {"enabled": False})
+        self.assertEqual(unknown.exception.code, 404)
+        self.request(path, "PATCH", {"enabled": False})
+        findings = self.request("/api/detection-engineering/overview")["findings"]
+        self.assertFalse(any(f["rule_id"] == "DE-001" for f in findings))
+
     def test_phase8c_import_history_checkpoints_and_unchanged_data(self):
         source = self.request("/api/alerts/sample")["content"]
         result = self.request("/api/alerts/import", "POST", {
