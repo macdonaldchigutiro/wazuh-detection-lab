@@ -353,6 +353,21 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 .ingestion-controls button{padding:11px 14px;border-radius:9px;border:0;background:#18456f;color:white;cursor:pointer;font-weight:700}
 #ingestionManagerReadiness{background:white;border:1px solid #d1dfeb;border-radius:10px;padding:13px}
 #ingestionManagerReadiness ul{padding-left:20px;color:#315470;font-size:12px}
+
+.detection-phase9{margin:22px 0;padding:18px;background:#f3f8fd;border:1px solid #c4d6e8;border-radius:14px}
+.detection-phase9 h3{margin:0;color:#174269;font-size:18px}.detection-phase9 h3 small{font-size:11px;color:#6d839c}
+.detection-phase9 h4{color:#214a72;margin:18px 0 10px}
+.detection-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;margin:13px 0}
+.detection-stats>div,.detection-rule,.detection-finding{padding:12px;background:white;border:1px solid #d3e1ee;border-radius:10px}
+.detection-stats b{font-size:22px;display:block;color:#204b70}.detection-stats small,.detection-rule small,.detection-finding small,.detection-scenario small{display:block;color:#668099;font-size:11px;margin-top:5px}
+.detection-rule,.detection-finding{margin:10px 0}
+.detection-fields{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:12px 0}
+.detection-fields label{display:flex;flex-direction:column;font-size:11px;gap:5px;color:#2f4d6b}
+.detection-fields label:has(input[type=checkbox]){flex-direction:row;align-items:center}
+.detection-fields input[type=number],.detection-fields select{padding:9px;max-width:135px;border:1px solid #bbccdc;border-radius:8px;background:white;color:#184064}
+.detection-fields button{padding:10px 14px;border:0;border-radius:8px;background:#17466d;color:white;cursor:pointer;font-weight:700}
+.detection-finding p{color:#315674;font-size:12px}
+.detection-scenario{background:white;border-bottom:1px solid #d5e3ed;padding:9px;font-size:12px}
 </style>
 </head>
 <body>
@@ -536,7 +551,7 @@ function renderPersistentCase(c){
   +'<div class="wazuh-import-actions"><label>Choose Wazuh JSON/NDJSON file (max 1 MiB, 250 records)<input id="wazuhImportFile" type="file" accept=".json,.jsonl,.ndjson,.txt,application/json"></label><button id="wazuhImportButton" type="button">Import selected file</button><button id="wazuhSampleButton" type="button">Load 3 demo alerts</button></div>'
   +'<p id="wazuhImportMessage" class="incident-message" role="status" aria-live="polite"></p>'
   +'<section class="detection-phase9" id="detectionPhase9"><h3>Detection Engineering &amp; Triage <small>Phase 9 · offline advisory</small></h3><p class="view-note">Adjust local detection thresholds, inspect exact alert evidence, and review suggested severity/priority. No incident changes or automated response actions are made.</p>'
-  +'<div id="detectionPhase9Summary">Loading rule evaluation…</div><h4>Customisable detection rules</h4><div id="detectionPhase9Rules">Loading detection rules…</div>'
+  +'<div id="detectionPhase9Summary">Loading rule evaluation…</div><p id="detectionPhase9Message" role="status" class="incident-message"></p><h4>Customisable detection rules</h4><div id="detectionPhase9Rules">Loading detection rules…</div>'
   +'<h4>Detection results &amp; triage suggestions</h4><div id="detectionPhase9Findings">Loading rule matches…</div>'
   +'<h4>Labelled test performance</h4><div id="detectionPhase9Benchmark">Loading synthetic fixture benchmark…</div></section>'
   +'<section class="ingestion-phase8c" id="ingestionPhase8c"><h3>Ingestion Monitoring <small>Phase 8C · offline only</small></h3><p class="view-note">Review file-import history, per-source checkpoints, correlated source IPs and manager readiness. These are not live Wazuh manager polling cursors.</p>'
@@ -685,6 +700,34 @@ async function loadCaseLinkedImportedAlerts(caseId){
   root.innerHTML=(result.alerts||[]).length?result.alerts.map(a=>'<article class="wazuh-linked-record"><strong>Alert #'+a.id+' — '+esc(a.description)+'</strong><small>Rule '+esc(a.rule_id)+' · '+formatAuditTime(a.alert_time)+' · '+esc(a.origin==='sample'?'DEMO sample':'File import · unverified')+'</small><p>Link justification: '+esc(a.justification)+'</p><button type="button" data-linked-alert="'+a.id+'">View alert details</button></article>').join(''):'<p class="view-note">No imported alerts linked to this incident yet.</p>';
   root.querySelectorAll('[data-linked-alert]').forEach(btn=>btn.onclick=()=>{const panel=$('#wazuhImportPanel');if(panel)panel.scrollIntoView({block:'start'});openImportedWazuhAlert(Number(btn.dataset.linkedAlert))});
  }catch(e){root.textContent='Unable to load linked alerts: '+e.message}
+}
+async function loadDetectionEngineering(){
+ const sum=$('#detectionPhase9Summary'),rulesEl=$('#detectionPhase9Rules'),findEl=$('#detectionPhase9Findings'),benchEl=$('#detectionPhase9Benchmark');
+ if(!sum||!rulesEl||!findEl||!benchEl)return;
+ try{
+  const data=await incidentRequest('/api/detection-engineering/overview'),bench=await incidentRequest('/api/detection-engineering/benchmark');
+  sum.innerHTML='<div class="detection-stats"><div><b>'+data.evaluated_alerts+'</b><small>Alerts evaluated</small></div><div><b>'+data.summary.rules_enabled+'</b><small>Enabled rules</small></div><div><b>'+data.summary.findings+'</b><small>Findings</small></div><div><b>'+data.summary.unique_source_ips+'</b><small>Source IPs flagged</small></div></div><p class="view-note">'+esc(data.limitations)+'</p>';
+  rulesEl.innerHTML=data.rules.map(r=>'<article class="detection-rule"><strong>'+esc(r.id)+' · '+esc(r.title)+'</strong><small>'+esc(r.explanation)+'</small><div class="detection-fields">'
+    +'<label><input type="checkbox" data-rule-on="'+r.id+'"'+(r.enabled?' checked':'')+'> Enabled</label>'
+    +'<label>Minimum events<input type="number" min="1" max="100" data-rule-count="'+r.id+'" value="'+r.minimum_events+'"'+(r.rule_type==='high_rule_level'?' disabled':'')+'></label>'
+    +'<label>Window seconds<input type="number" min="1" max="86400" data-rule-window="'+r.id+'" value="'+r.window_seconds+'"'+(r.rule_type==='high_rule_level'?' disabled':'')+'></label>'
+    +'<label>Min Wazuh level<input type="number" min="0" max="16" data-rule-level="'+r.id+'" value="'+r.minimum_level+'"'+(r.rule_type!=='high_rule_level'?' disabled':'')+'></label>'
+    +'<label>Suggested priority<select data-rule-priority="'+r.id+'">'+['P1','P2','P3','P4'].map(p=>'<option'+(p===r.suggested_priority?' selected':'')+'>'+p+'</option>').join('')+'</select></label>'
+    +'<button type="button" data-save-rule="'+r.id+'">Save rule</button></div></article>').join('');
+  rulesEl.querySelectorAll('[data-save-rule]').forEach(button=>button.onclick=async()=>{
+   const id=button.dataset.saveRule,r=data.rules.find(v=>v.id===id),payload={enabled:rulesEl.querySelector('[data-rule-on="'+id+'"]').checked,suggested_priority:rulesEl.querySelector('[data-rule-priority="'+id+'"]').value};
+   if(r.rule_type==='high_rule_level')payload.minimum_level=Number(rulesEl.querySelector('[data-rule-level="'+id+'"]').value);
+   else {payload.minimum_events=Number(rulesEl.querySelector('[data-rule-count="'+id+'"]').value);payload.window_seconds=Number(rulesEl.querySelector('[data-rule-window="'+id+'"]').value)}
+   button.disabled=true;
+   try{
+    await incidentRequest('/api/detection-engineering/rules/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    await loadDetectionEngineering();const m=$('#detectionPhase9Message');if(m){m.textContent='Rule '+id+' saved; recommendations refreshed.';m.className='incident-message success'}
+   }catch(e){const m=$('#detectionPhase9Message');if(m){m.textContent='Rule not saved: '+e.message;m.className='incident-message error'}}finally{button.disabled=false}
+  });
+  findEl.innerHTML=data.findings.length?data.findings.map(f=>'<article class="detection-finding"><strong>'+esc(f.rule_id)+' · '+esc(f.rule_title)+'</strong><small>'+esc(f.source_ip)+' · '+esc(f.account||'—')+' · '+esc(f.agent||'—')+'</small><p>'+esc(f.explanation)+'</p><small>Recommended '+esc(f.severity)+' / '+esc(f.priority)+' · '+esc(f.origin)+' · '+formatAuditTime(f.event_time)+'</small><small>Supporting imported alert IDs: '+esc(f.alert_ids.join(', '))+' · Advisory only</small></article>').join(''):'<p class="view-note">No current rule matches; this does not prove traffic is benign.</p>';
+  const percent=x=>x===null?'N/A':(x*100).toFixed(1)+'%';
+  benchEl.innerHTML='<p class="view-note">'+esc(bench.warning)+'</p><div class="detection-stats">'+[['TP',bench.true_positives],['FP',bench.false_positives],['TN',bench.true_negatives],['FN',bench.false_negatives]].map(pair=>'<div><b>'+pair[1]+'</b><small>'+pair[0]+' · labelled fixture</small></div>').join('')+'</div><p class="view-note">Fixture precision '+percent(bench.precision)+' · Recall '+percent(bench.recall)+'</p>'+bench.scenarios.map(x=>'<div class="detection-scenario"><strong>'+esc(x.scenario)+'</strong><small>Expected suspicious: '+(x.expected_suspicious?'yes':'no')+' · Flagged: '+(x.flagged?'yes':'no')+' · Rules: '+esc(x.rule_ids.join(', ')||'none')+'</small></div>').join('');
+ }catch(e){sum.textContent='Detection evaluation failed: '+e.message;rulesEl.textContent='Rules unavailable';findEl.textContent='Findings unavailable';benchEl.textContent='Fixture metrics unavailable'}
 }
 async function loadIngestionMonitoring(){
  await Promise.all([loadIngestionHistory(),loadIngestionCorrelation(),loadManagerReadiness()]);
