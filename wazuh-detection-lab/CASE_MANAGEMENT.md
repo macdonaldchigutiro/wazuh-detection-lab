@@ -329,3 +329,38 @@ When Wazuh manager is installed on a separate laptop, introduce a **separate aut
 Run from the inner app directory: `python -X utf8 -m unittest discover -s tests -v`.
 
 New tests check idempotent imports and history, latest per-source checkpoint persistence, malformed-import refusal, offline source-IP correlation, manually linked incidents in correlation and disabled manager readiness. The 95-event synthetic simulation and imported alert tables remain distinct.
+
+## Phase 9 — Offline Detection Engineering and Advisory Triage
+
+**No Wazuh manager required.** This stage evaluates stored *unverified imported alerts* against three editable local rule templates. Findings are **read-only recommendations**: they do not change the priority, status, assigned analyst or evidence of any incident and do not trigger automated response actions. There is no external threat feed, arbitrary script execution, live Wazuh connection or remote security orchestration.
+
+### Rules and configuration
+
+- **DE-001 — Repeated authentication failures:** configurable minimum failure count within a rolling window, grouped by the same **origin + agent + username + source IP**. Defaults to 3 failures in 300 seconds.
+- **DE-002 — Login success after failures:** configurable minimum preceding failures and a time window, with a later success for that same grouping. Defaults to 1 failure within 300 seconds before a success.
+- **DE-003 — High-level Wazuh alert:** configured minimum alert level. Defaults to level 12 (not the lab's 0–16 Wazuh-style scoring rule).
+
+Use **Detections → C03 → Case Management → Detection Engineering & Triage (Phase 9)**. For any rule, change **Enabled**, minimum events/window (where applicable), minimum rule level (where applicable), or **Suggested priority** and select **Save rule**. Changes persist in SQLite and immediately refresh findings and fixture metrics. Rules cannot run custom Python, SQL or system commands. The builtin rule types and severity descriptions are fixed; this is threshold-configurable local detection engineering, not a general rule scripting platform.
+
+The panel explains each match, cites all supporting imported alert IDs, source IP, account, agent, import origin, timestamp and suggested severity/priority. Findings are computed from a bounded sample of imported alerts rather than copied into existing incident records. Normalization uses explicit outcome fields when present; otherwise it uses simple text heuristics. Names such as "successful login after failures" are classified as success before checking for failure keywords. Simulated and imported datasets are still separate.
+
+### Labelled testing and false positives
+
+A built-in labelled fixture contains **six curated synthetic cases**: benign isolated failure, benign normal login, benign routine high-level alert; suspicious repeated failures, suspicious success after failures, and suspicious high-level alert. It reports TP, FP, TN, FN, precision and recall as the detection settings change. **These are not real-world accuracy, production false-positive rates, SOC efficacy claims, or statistically meaningful risk estimates.** With default rules, one intentionally benign high-level alert is expected to trigger a false-positive (a useful triage demonstration). The fixture only verifies rule behaviour against authored scenarios; it does not replace unbiased validation or separate Wazuh integration tests.
+
+### Endpoints and tests
+
+- `GET /api/detection-engineering/overview` — enabled rules, explainable matches, priority suggestions and limits
+- `GET /api/detection-engineering/rules` — stored rule templates and current configuration
+- `PATCH /api/detection-engineering/rules/DE-001` — JSON body `{"minimum_events":2,"window_seconds":300,"suggested_priority":"P2","enabled":true}`
+- `GET /api/detection-engineering/benchmark` — labelled six-scenario confusion matrix
+
+**Manual smoke test:**
+1. Open Phase 9 panel; with the existing three demo + two offline-file alerts, expect **5 imported alerts evaluated** and a **DE-002 success-after-failures finding** for `192.0.2.80` and `198.51.100.45` (provided the five example records are still present).
+2. View a matching finding's imported alert IDs and P2 recommended priority. Verify the underlying case `INC-0C03` priority/status remains unchanged.
+3. For **DE-001**, change **Minimum events** to **2** and click **Save rule**. Expect new DE-001 findings from both two-failure groups.
+4. Refresh/restart and confirm minimum events=2 is saved. If you prefer default, restore it to **3**.
+5. Check the labelled test results. Default rules produce 3 TP, 1 FP, 2 TN and 0 FN in the six curated cases; changing thresholds changes these values.
+6. Run `python -X utf8 -m unittest discover -s tests -v` from the inner project directory for automated validation.
+
+**Operational constraints:** Only local SQLite storage. The API is unauthenticated; keep `127.0.0.1:8765` strictly local. The real manager and network collector are *still not installed or connected*.
