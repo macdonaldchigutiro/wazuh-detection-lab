@@ -364,3 +364,36 @@ A built-in labelled fixture contains **six curated synthetic cases**: benign iso
 6. Run `python -X utf8 -m unittest discover -s tests -v` from the inner project directory for automated validation.
 
 **Operational constraints:** Only local SQLite storage. The API is unauthenticated; keep `127.0.0.1:8765` strictly local. The real manager and network collector are *still not installed or connected*.
+
+## Phase 10 — SOC analyst review queue and controlled escalation
+
+**Offline-only:** works with the Phase 9 rule matches computed from local *unverified* imported alerts. It does not reach the actual Wazuh manager and cannot automate incident creation without an explicit analyst click.
+
+The **SOC Analyst Investigation Queue (Phase 10)** panel is in **Detections → C03 → Case Management**, immediately above Phase 9. It shows review coverage, reviewed/pending counts, manual escalation totals, priority/status filters, current detection findings, analyst review history and detection rule tuning history.
+
+### Human-reviewed decisions
+1. Open a finding and inspect its supporting imported alert IDs and suggested priority.
+2. Enter an **analyst name**, choose **True positive**, **False positive** or **Inconclusive**, and enter a meaningful reason (10–1500 characters).
+3. Click **Save analyst review**. The latest verdict is preserved with a timestamp, plus a separate append-only history row for each subsequent decision. Changing a verdict adds an audit event instead of silently deleting its previous version.
+4. Choose **Link to existing incident** or **Create a new incident** under **Manual escalation**. This is allowed **only after** the finding has been reviewed as **True positive** or **Inconclusive**; false-positive and unreviewed findings are blocked. Provide an independent escalation reason (10–1500 characters) and click **Escalate finding manually**.
+5. Existing incident escalations create an activity entry and link its supporting imported alerts without creating duplicates. Closed incidents are blocked until reopened. New incidents are assigned a unique `INC-DE-...` identifier and begin in **New** status with the suggested priority and explicit unverified-data wording; the normal case management workflow remains in control. Neither an existing incident's priority nor its current status is changed by escalation.
+6. Attempting to escalate the same finding to the same case again is rejected. Decisions, escalations, their explanations and detection tuning history persist in SQLite.
+
+### Tuning audit and measurements
+Edits to Phase 9 detection rules through the existing local API now append `detection_rule_changes` records containing old and new values and UTC time; no audit row is written for an unchanged value. The Phase 10 panel displays up to 50 recent rule changes and review history entries.
+
+**Review coverage** = number of currently active findings with a saved verdict divided by current finding count. It is *not* a measurement of real-world threat detection accuracy. When a detection rule is disabled or its matching alert IDs change, that previous review is retained in history, but the finding no longer appears in the active queue. The analyst verdict counts are human labels in a synthetic lab—not independent ground truth; Phase 9's six curated fixture metrics remain a separate demonstration.
+
+### Local-only endpoints
+- `GET /api/analyst-workflow`: current finding queue, review coverage, human decisions, tuning history and manual escalation totals
+- `POST /api/analyst-workflow/{finding_key}/review`: `{"verdict":"True positive","reason":"This lab sequence has repeated authentication failures followed by success.","analyst":"SOC Lab Analyst"}`
+- `POST /api/analyst-workflow/{finding_key}/escalate`: `{"mode":"existing","incident_id":"INC-0C03","explanation":"Explicitly associate the offline imported alerts with the lab case.","analyst":"SOC Lab Analyst"}`
+- For a new incident choose `"mode":"new"` and `"incident_id":""`.
+
+### Manual smoke test
+
+With your five imported alerts and enabled Phase 9 rules, expect the Phase 10 queue to load **three current findings** if DE-001 minimum events remains **2**. Review the DE-002 finding for `198.51.100.45`, record an **Inconclusive** verdict with a reason, then manually link or create an incident. Inspect the resulting case activity and imported-alert links; verify your former INC-0C03 case was not overwritten. Then change a Phase 9 rule and confirm the old/new values appear in **Detection rule tuning history**. Restart to verify saved verdicts and rule changes remain visible.
+
+**Privacy and safety:** The current dashboard has **no authentication**. Never expose port `8765` publicly; keep it bound to `127.0.0.1`. Do not import sensitive production credentials or personal logs for portfolio demonstrations. No automatic containment, network scans or external security response actions occur.
+
+Run all Python regression tests: `python -X utf8 -m unittest discover -s tests -v`.
