@@ -368,6 +368,19 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 .detection-fields button{padding:10px 14px;border:0;border-radius:8px;background:#17466d;color:white;cursor:pointer;font-weight:700}
 .detection-finding p{color:#315674;font-size:12px}
 .detection-scenario{background:white;border-bottom:1px solid #d5e3ed;padding:9px;font-size:12px}
+
+.analyst-phase10{margin:22px 0;padding:18px;background:#f3f8fd;border:1px solid #bad2e7;border-radius:14px}
+.analyst-phase10 h3{font-size:18px;color:#18466e;margin:0}.analyst-phase10 h3 small{color:#7891a6;font-size:11px}
+.analyst-phase10 h4{margin:18px 0 9px;color:#234a6d}
+.analyst-filter,.analyst-form{display:flex;flex-wrap:wrap;align-items:end;gap:11px;margin:12px 0}
+.analyst-filter label,.analyst-form label,.analyst-explanation{display:flex;flex:1 1 180px;flex-direction:column;gap:6px;color:#31536f;font-size:12px;font-weight:700}
+.analyst-filter select,.analyst-form select,.analyst-form input,.analyst-explanation textarea{border:1px solid #b8cde1;padding:10px;border-radius:9px;background:white;color:#1b4368;min-width:0;font:inherit}
+.analyst-finding,.analyst-history{background:white;border:1px solid #d1e1ed;border-radius:11px;padding:14px;margin:11px 0}
+.analyst-finding>small,.analyst-escalation small,.analyst-history small{display:block;font-size:11px;color:#668099;margin:6px 0}
+.analyst-finding p,.analyst-history p{font-size:12px;color:#345672}
+.analyst-finding button,.analyst-filter button{padding:10px 14px;border-radius:8px;border:0;background:#19466f;color:white;cursor:pointer;font-weight:700;margin-top:8px}
+.analyst-finding button:disabled{opacity:.5}.analyst-escalation{border-top:1px solid #dbe5ee;margin-top:16px;padding-top:13px}
+.analyst-history pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;background:#eef5fb;padding:9px;border-radius:8px}
 </style>
 </head>
 <body>
@@ -705,6 +718,53 @@ async function loadCaseLinkedImportedAlerts(caseId){
   root.innerHTML=(result.alerts||[]).length?result.alerts.map(a=>'<article class="wazuh-linked-record"><strong>Alert #'+a.id+' — '+esc(a.description)+'</strong><small>Rule '+esc(a.rule_id)+' · '+formatAuditTime(a.alert_time)+' · '+esc(a.origin==='sample'?'DEMO sample':'File import · unverified')+'</small><p>Link justification: '+esc(a.justification)+'</p><button type="button" data-linked-alert="'+a.id+'">View alert details</button></article>').join(''):'<p class="view-note">No imported alerts linked to this incident yet.</p>';
   root.querySelectorAll('[data-linked-alert]').forEach(btn=>btn.onclick=()=>{const panel=$('#wazuhImportPanel');if(panel)panel.scrollIntoView({block:'start'});openImportedWazuhAlert(Number(btn.dataset.linkedAlert))});
  }catch(e){root.textContent='Unable to load linked alerts: '+e.message}
+}
+async function loadAnalystWorkflow(){
+ const metrics=$('#analystPhase10Metrics'),queue=$('#analystPhase10Queue'),changes=$('#analystPhase10Changes'),history=$('#analystPhase10History');
+ if(!metrics||!queue||!changes||!history)return;
+ try{
+  const [d,cases]=await Promise.all([incidentRequest('/api/analyst-workflow'),incidentRequest('/api/cases')]);
+  const s=d.summary;
+  metrics.innerHTML='<div class="detection-stats"><div><b>'+s.active_findings+'</b><small>Current findings</small></div><div><b>'+s.pending+'</b><small>Pending reviews</small></div><div><b>'+s.reviewed+'</b><small>Reviewed</small></div><div><b>'+(s.review_coverage_percent===null?'N/A':s.review_coverage_percent+'%')+'</b><small>Review coverage (current queue)</small></div><div><b>'+s.total_manual_escalations+'</b><small>Manual escalations</small></div></div><p class="view-note">'+esc(d.limitations)+'</p>';
+  const pri=$('#analystQueuePriority')?.value||'',status=$('#analystQueueStatus')?.value||'';
+  const selected=d.findings.filter(f=>(!pri||f.priority===pri)&&(!status||f.review_status===status));
+  queue.innerHTML=selected.length?selected.map(f=>{
+   const key=esc(f.finding_key),id=f.finding_key;
+   return '<article class="analyst-finding"><strong>'+esc(f.rule_id)+' · '+esc(f.rule_title)+'</strong><small>'+esc(f.source_ip)+' · '+esc(f.origin)+' · Alert IDs: '+esc(f.alert_ids.join(', '))+' · Suggested '+esc(f.priority)+'</small>'
+    +'<p>'+esc(f.explanation)+'</p><p><b>'+esc(f.review_status)+'</b>'+(f.verdict?' · '+esc(f.verdict)+' by '+esc(f.reviewed_by):'')+'</p>'
+    +'<div class="analyst-form"><label>Analyst<input data-analyst-name="'+key+'" value="SOC Lab Analyst" maxlength="100"></label><label>Verdict<select data-analyst-verdict="'+key+'"><option>True positive</option><option>False positive</option><option>Inconclusive</option></select></label></div>'
+    +'<label class="analyst-explanation">Review reason<textarea data-analyst-reason="'+key+'" rows="2" maxlength="1500" placeholder="Minimum 10 characters">'+esc(f.reason||'')+'</textarea></label><button type="button" data-review-finding="'+key+'">Save analyst review</button>'
+    +'<div class="analyst-escalation"><strong>Manual escalation</strong><small>Only True positive or Inconclusive findings may be escalated.</small><div class="analyst-form"><label>Action<select data-escalation-mode="'+key+'"><option value="existing">Link to existing incident</option><option value="new">Create a new incident</option></select></label>'
+    +'<label>Existing incident<select data-escalation-incident="'+key+'">'+(cases.cases||[]).map(c=>'<option value="'+esc(c.id)+'">'+esc(c.id)+' · '+esc(c.status)+'</option>').join('')+'</select></label></div>'
+    +'<label class="analyst-explanation">Escalation justification<textarea data-escalation-reason="'+key+'" rows="2" maxlength="1500" placeholder="Why this finding should be escalated"></textarea></label>'
+    +'<button type="button" data-escalate-finding="'+key+'">Escalate finding manually</button><small>Linked incidents: '+esc(f.escalated_incidents.join(', ')||'none')+'</small></div></article>';
+  }).join(''):'<p class="view-note">No current findings match the queue filter.</p>';
+  queue.querySelectorAll('[data-review-finding]').forEach(btn=>btn.onclick=async()=>{
+    const key=btn.dataset.reviewFinding;btn.disabled=true;
+    try{
+      await incidentRequest('/api/analyst-workflow/'+encodeURIComponent(key)+'/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+        analyst:queue.querySelector('[data-analyst-name="'+key+'"]').value,
+        verdict:queue.querySelector('[data-analyst-verdict="'+key+'"]').value,
+        reason:queue.querySelector('[data-analyst-reason="'+key+'"]').value
+      })});
+      await loadAnalystWorkflow();const m=$('#analystPhase10Message');if(m){m.textContent='Analyst review recorded in audit history.';m.className='incident-message success'}
+    }catch(e){const m=$('#analystPhase10Message');if(m){m.textContent='Review rejected: '+e.message;m.className='incident-message error'}}finally{btn.disabled=false}
+  });
+  queue.querySelectorAll('[data-escalate-finding]').forEach(btn=>btn.onclick=async()=>{
+    const key=btn.dataset.escalateFinding;btn.disabled=true;
+    try{
+      const mode=queue.querySelector('[data-escalation-mode="'+key+'"]').value;
+      const incident_id=mode==='existing'?queue.querySelector('[data-escalation-incident="'+key+'"]').value:'';
+      const result=await incidentRequest('/api/analyst-workflow/'+encodeURIComponent(key)+'/escalate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+        analyst:queue.querySelector('[data-analyst-name="'+key+'"]').value,mode,incident_id,
+        explanation:queue.querySelector('[data-escalation-reason="'+key+'"]').value
+      })});
+      await loadAnalystWorkflow();const m=$('#analystPhase10Message');if(m){m.textContent='Manual escalation saved to '+result.escalation.incident_id+'; supporting alerts linked.';m.className='incident-message success'}
+    }catch(e){const m=$('#analystPhase10Message');if(m){m.textContent='Escalation rejected: '+e.message;m.className='incident-message error'}}finally{btn.disabled=false}
+  });
+  changes.innerHTML=d.rule_change_history.length?d.rule_change_history.map(c=>'<article class="analyst-history"><strong>'+esc(c.rule_id)+'</strong> · '+formatAuditTime(c.changed_at)+'<small>'+esc(c.actor)+'</small><pre>'+esc(JSON.stringify(c.changes,null,2))+'</pre></article>').join(''):'<p class="view-note">No rule edits have been recorded since Phase 10 was installed.</p>';
+  history.innerHTML=d.review_history.length?d.review_history.map(h=>'<article class="analyst-history"><strong>'+esc(h.verdict)+'</strong> · '+esc(h.finding_key)+'<small>'+formatAuditTime(h.reviewed_at)+' · '+esc(h.analyst)+'</small><p>'+esc(h.reason)+'</p></article>').join(''):'<p class="view-note">No analyst verdicts have been recorded yet.</p>';
+ }catch(e){metrics.textContent='Analyst workflow unavailable: '+e.message;queue.textContent='Unable to load queue';changes.textContent='Rule history unavailable';history.textContent='Review history unavailable'}
 }
 async function loadDetectionEngineering(){
  const sum=$('#detectionPhase9Summary'),rulesEl=$('#detectionPhase9Rules'),findEl=$('#detectionPhase9Findings'),benchEl=$('#detectionPhase9Benchmark');
