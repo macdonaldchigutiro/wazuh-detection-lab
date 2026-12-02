@@ -73,7 +73,7 @@ try {
 
     if (-not (Test-Path -LiteralPath $templateFile)) { throw "Dashboard template missing: $templateFile" }
     $template = Get-Content -LiteralPath $templateFile -Raw -Encoding UTF8
-    $requiredFeatures = @('formatAuditTime(', 'audit-expander', 'Print / Save PDF report', 'incidentPriority', 'incidentResolution', 'incidentClosure', 'evidenceRecords', 'evidenceAdd', 'Verify SHA-256', 'investigationPanel', 'investigationData', 'findingSave', 'wazuhImportPanel', 'wazuhImportButton', 'wazuhAlertDetail', 'wazuhLinkedCaseRecords', 'ingestionPhase8c', 'ingestionCorrelation')
+    $requiredFeatures = @('formatAuditTime(', 'audit-expander', 'Print / Save PDF report', 'incidentPriority', 'incidentResolution', 'incidentClosure', 'evidenceRecords', 'evidenceAdd', 'Verify SHA-256', 'investigationPanel', 'investigationData', 'findingSave', 'wazuhImportPanel', 'wazuhImportButton', 'wazuhAlertDetail', 'wazuhLinkedCaseRecords', 'ingestionPhase8c', 'ingestionCorrelation', 'detectionPhase9', 'detectionPhase9Summary')
     foreach ($feature in $requiredFeatures) {
         if (-not $template.Contains($feature)) {
             throw "Your dashboard template is outdated (missing $feature). Run git pull --ff-only origin main from the outer project folder."
@@ -92,6 +92,8 @@ try {
     $monitorModule = Join-Path $app "tools\ingestion_monitor.py"
     $readinessModule = Join-Path $app "tools\manager_readiness.py"
     if (-not (Test-Path -LiteralPath $monitorModule) -or -not (Test-Path -LiteralPath $readinessModule)) { throw "Phase 8C monitoring modules are missing. Pull the latest GitHub changes." }
+    $detectionEngine = Join-Path $app "tools\detection_engineering.py"
+    if (-not (Test-Path -LiteralPath $detectionEngine)) { throw "Phase 9 detection module missing. Pull the latest GitHub changes." }
     $python = (Get-Command python -ErrorAction Stop).Source
     Write-Host "Generating the latest dashboard with $python..."
     & $python -X utf8 $labFile
@@ -147,7 +149,8 @@ try {
                 -not $dashboard.Content.Contains('investigationPanel') -or
                 -not $dashboard.Content.Contains('wazuhImportPanel') -or
                 -not $dashboard.Content.Contains('wazuhAlertDetail') -and
-                $dashboard.Content.Contains('ingestionPhase8c')) {
+                $dashboard.Content.Contains('ingestionPhase8c') -and
+                $dashboard.Content.Contains('detectionPhase9')) {
                 $ok = $false
                 $errorDetail = "Dashboard HTML is missing required current features."
             }
@@ -192,6 +195,11 @@ try {
     $managerHealth = Invoke-RestMethod -Uri "$base/api/ingestion/manager-readiness" -TimeoutSec 3 -ErrorAction Stop
     if ($managerHealth.connection_enabled -ne $false) { throw "Manager connection must stay disabled until a secure connector is implemented." }
     Write-Host "Verified Phase 8C Import History API and offline-only manager readiness"
+    $detectionHealth = Invoke-RestMethod -Uri "$base/api/detection-engineering/overview" -TimeoutSec 5 -ErrorAction Stop
+    if ($null -eq $detectionHealth.summary -or $null -eq $detectionHealth.rules) { throw "Phase 9 detection API returned an invalid response." }
+    $fixtureHealth = Invoke-RestMethod -Uri "$base/api/detection-engineering/benchmark" -TimeoutSec 5 -ErrorAction Stop
+    if ($fixtureHealth.total -ne 6) { throw "Phase 9 labelled test fixture did not load." }
+    Write-Host "Verified Phase 9 Detection Rules and Fixture Benchmark APIs"
     Write-Host "Verified dashboard features: UTC dates, expandable notes, PDF reports, Phase 5 response controls"
     Write-Host "Saved case manager: $base/"
     Write-Host "New server PID: $($process.Id)"
