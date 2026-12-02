@@ -407,6 +407,10 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 .rule-audit-values{display:flex;align-items:center;gap:12px;font-size:13px;font-variant-numeric:tabular-nums}
 .rule-audit-before{color:#6d8295;text-decoration:line-through}
 .rule-audit-after{color:#18476e;background:#eaf3fa;border:1px solid #cde0f0;border-radius:6px;padding:5px 11px}
+
+.analyst-escalation-blocked{border:1px solid #e6c9a2;background:#fff8e9;border-radius:8px;padding:10px 12px;color:#795414;font-size:12px}
+.analyst-new-case-tip{border:1px solid #bfd8ea;background:#eaf4fc;border-radius:8px;padding:10px 12px;color:#214c71;font-size:12px}
+.analyst-form [hidden],.analyst-new-case-tip[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -763,13 +767,27 @@ async function loadAnalystWorkflow(){
    const key=esc(f.finding_key),id=f.finding_key;
    return '<article class="analyst-finding"><strong>'+esc(f.rule_id)+' · '+esc(f.rule_title)+'</strong><small>'+esc(f.source_ip)+' · '+esc(f.origin)+' · Alert IDs: '+esc(f.alert_ids.join(', '))+' · Suggested '+esc(f.priority)+'</small>'
     +'<p>'+esc(f.explanation)+'</p><p><b>'+esc(f.review_status)+'</b>'+(f.verdict?' · '+esc(f.verdict)+' by '+esc(f.reviewed_by):'')+'</p>'
-    +'<div class="analyst-form"><label>Analyst<input data-analyst-name="'+key+'" value="SOC Lab Analyst" maxlength="100"></label><label>Verdict<select data-analyst-verdict="'+key+'"><option>True positive</option><option>False positive</option><option>Inconclusive</option></select></label></div>'
+    +'<div class="analyst-form"><label>Analyst<input data-analyst-name="'+key+'" value="'+esc(f.reviewed_by||'SOC Lab Analyst')+'" maxlength="100"></label><label>Verdict<select data-analyst-verdict="'+key+'">'+['True positive','False positive','Inconclusive'].map(v=>'<option'+(f.verdict===v?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div>'
     +'<label class="analyst-explanation">Review reason<textarea data-analyst-reason="'+key+'" rows="2" maxlength="1500" placeholder="Minimum 10 characters">'+esc(f.reason||'')+'</textarea></label><button type="button" data-review-finding="'+key+'">Save analyst review</button>'
-    +'<div class="analyst-escalation"><strong>Manual escalation</strong><small>Only True positive or Inconclusive findings may be escalated.</small><div class="analyst-form"><label>Action<select data-escalation-mode="'+key+'"><option value="existing">Link to existing incident</option><option value="new">Create a new incident</option></select></label>'
-    +'<label>Existing incident<select data-escalation-incident="'+key+'">'+(cases.cases||[]).map(c=>'<option value="'+esc(c.id)+'">'+esc(c.id)+' · '+esc(c.status)+'</option>').join('')+'</select></label></div>'
+    +'<div class="analyst-escalation"><strong>Manual escalation</strong><small>Only a saved True positive or Inconclusive verdict permits escalation.</small>'
+    +(f.verdict==='False positive'?'<p class="analyst-escalation-blocked">Escalation blocked: this finding is marked False positive. Change the verdict and save a justified review first.</p>':!f.verdict?'<p class="analyst-escalation-blocked">Save an analyst review before escalating.</p>':'')
+    +'<div class="analyst-form"><label>Action<select data-escalation-mode="'+key+'"><option value="existing">Link to existing incident</option><option value="new">Create a new incident</option></select></label>'
+    +'<label data-existing-incident-wrap="'+key+'">Existing incident<select data-escalation-incident="'+key+'">'+(cases.cases||[]).filter(c=>c.status!=='Closed').map(c=>'<option value="'+esc(c.id)+'">'+esc(c.id)+' · '+esc(c.status)+'</option>').join('')+'</select></label></div>'
+    +'<p class="analyst-new-case-tip" data-new-case-tip="'+key+'" hidden>A new case will be created in New status with the suggested severity and priority; supporting imported alerts will be linked. This action is recorded in incident history.</p>'
     +'<label class="analyst-explanation">Escalation justification<textarea data-escalation-reason="'+key+'" rows="2" maxlength="1500" placeholder="Why this finding should be escalated"></textarea></label>'
-    +'<button type="button" data-escalate-finding="'+key+'">Escalate finding manually</button><small>Linked incidents: '+esc(f.escalated_incidents.join(', ')||'none')+'</small></div></article>';
+    +'<button type="button" data-escalate-finding="'+key+'"'+(!['True positive','Inconclusive'].includes(f.verdict)?' disabled title="Save an eligible analyst verdict first"':'')+'>Escalate finding manually</button><small>Linked incidents: '+esc(f.escalated_incidents.join(', ')||'none')+'</small></div></article>';
   }).join(''):'<p class="view-note">No current findings match the queue filter.</p>';
+  queue.querySelectorAll('[data-escalation-mode]').forEach(select=>{
+   const key=select.dataset.escalationMode;
+   const update=()=>{
+    const isNew=select.value==='new';
+    const picker=queue.querySelector('[data-existing-incident-wrap="'+key+'"]');
+    const help=queue.querySelector('[data-new-case-tip="'+key+'"]');
+    if(picker)picker.hidden=isNew;
+    if(help)help.hidden=!isNew;
+   };
+   select.onchange=update;update();
+  });
   queue.querySelectorAll('[data-review-finding]').forEach(btn=>btn.onclick=async()=>{
     const key=btn.dataset.reviewFinding;btn.disabled=true;
     try{
