@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 from report_view import render_report
 from detection_engineering import initialize as init_detection_rules, rules as detection_rules, update_rule as edit_detection_rule, overview as detection_overview, benchmark as detection_benchmark
+from analyst_workflow import initialize as init_analyst_workflow, dashboard as analyst_dashboard, review as analyst_review, escalate as analyst_escalate, rule_change as audit_rule_change
 from ingestion_monitor import history as ingestion_history, correlation as ingestion_correlation
 from manager_readiness import status as manager_readiness_status
 from alert_import import initialize as init_alert_import, import_text as import_alert_text, listing as imported_alert_listing, sample_text as alert_sample_text, alert_detail, linked_alerts, link_alert
@@ -101,6 +102,7 @@ def init_database():
         init_investigation(db)
         init_alert_import(db)
         init_detection_rules(db)
+        init_analyst_workflow(db)
         # Add fields without dropping or recreating existing incident/activity rows.
         existing = {r["name"] for r in db.execute("PRAGMA table_info(incidents)")}
         new_columns = {
@@ -289,6 +291,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.wfile.write(payload)
         if route == "/api/health":
             return self.send_json({"status": "ok", "mode": "local-simulation", "database": "SQLite"})
+        if route == "/api/analyst-workflow":
+            with connect() as db:
+                return self.send_json(analyst_dashboard(db))
         if route == "/api/detection-engineering/overview":
             with connect() as db:
                 return self.send_json(detection_overview(db))
@@ -562,7 +567,9 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 body = self.read_body()
                 with connect() as db:
+                    before = next((r for r in detection_rules(db) if r["id"] == parts[3]), None)
                     updated = edit_detection_rule(db, parts[3], body)
+                    audit_rule_change(db, parts[3], before, updated)
                 return self.send_json({"rule": updated})
             except LookupError as exc:
                 return self.send_json({"error": str(exc)}, 404)
@@ -573,6 +580,22 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         route = urlparse(self.path).path
         parts = route.strip("/").split("/")
+        if len(parts) == 4 and parts[:2] == ["api", "analyst-workflow"] and parts[3] in ("review", "escalate"):
+            try:
+                body = self.read_body()
+                if parts[3] == "review":
+                    with connect() as db:
+                        result = analyst_review(db, parts[2], body)
+                    return self.send_json({"review": result}, 201)
+                with connect() as db:
+                    result = analyst_escalate(db, parts[2], body)
+                return self.send_json({"escalation": result}, 201)
+            except LookupError as exc:
+                return self.send_json({"error": str(exc)}, 404)
+            except (ValueError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+                return self.send_json({"error": str(exc)}, 400)
+            except sqlite3.IntegrityError:
+                return self.send_json({"error": "Escalation already recorded"}, 409)
         parts = route.strip("/").split("/")
         if len(parts) == 5 and parts[:3] == ["api", "alerts", "imported"] and parts[3].isdigit() and parts[4] == "link":
             try:
