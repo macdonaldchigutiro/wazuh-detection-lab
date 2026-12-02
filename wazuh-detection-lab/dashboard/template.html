@@ -589,7 +589,7 @@ function renderPersistentCase(c){
   button.disabled=true;
   try{const content=await file.text();const result=await incidentRequest('/api/alerts/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content,origin:'file-import',source_name:file.name})});
    message.textContent='File processed: '+result.imported+' imported, '+result.duplicates+' duplicates skipped of '+result.received+' alerts. Imported data has not been verified against a manager.';
-   message.className='incident-message success';input.value='';await loadImportedWazuhAlerts();await loadIngestionMonitoring();
+   message.className='incident-message success';input.value='';await loadImportedWazuhAlerts();await loadIngestionMonitoring();await loadDetectionEngineering();
  loadDetectionEngineering();
   }catch(err){message.textContent='Import rejected: '+err.message;message.className='incident-message error'}
   finally{button.disabled=false}
@@ -599,7 +599,7 @@ function renderPersistentCase(c){
   try{const sample=await incidentRequest('/api/alerts/sample');
    const result=await incidentRequest('/api/alerts/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:sample.content,origin:'sample'})});
    message.textContent='DEMO sample: '+result.imported+' alerts imported, '+result.duplicates+' already stored. These records are synthetic, not live Wazuh alerts.';
-   message.className='incident-message success';await loadImportedWazuhAlerts();await loadIngestionMonitoring();
+   message.className='incident-message success';await loadImportedWazuhAlerts();await loadIngestionMonitoring();await loadDetectionEngineering();
   }catch(err){message.textContent='Demo import failed: '+err.message;message.className='incident-message error'}
   finally{button.disabled=false}
  };
