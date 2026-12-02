@@ -99,10 +99,12 @@ def _outcome(alert: dict) -> str:
     if outcome in ("success", "failure"):
         return outcome
     desc = alert["description"].lower()
-    if any(w in desc for w in ("failed", "failure", "invalid password", "authentication failed")):
-        return "failure"
+    # Descriptions such as "login success after failures" contain both words.
+    # Explicit successful outcomes must take precedence over contextual failures.
     if any(w in desc for w in ("success", "accepted password", "login accepted")):
         return "success"
+    if any(w in desc for w in ("failed", "failure", "invalid password", "authentication failed")):
+        return "failure"
     return "unknown"
 
 
