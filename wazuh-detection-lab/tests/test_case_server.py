@@ -293,6 +293,44 @@ class CaseServerTest(unittest.TestCase):
         self.assertEqual(len(self.request("/api/cases/"+new["incident_id"]+"/imported-alerts")["alerts"]), 3)
         self.assertEqual(self.request("/api/analyst-workflow")["summary"]["total_manual_escalations"], 1)
 
+    def test_phase10b_review_revisions_are_persistent_and_false_positive_guarded(self):
+        source = self.request("/api/alerts/sample")["content"]
+        self.request("/api/alerts/import", "POST", {"content": source, "origin": "sample"})
+        first = self.request("/api/analyst-workflow")["findings"][0]
+        key = first["finding_key"]
+        endpoint = "/api/analyst-workflow/"+key
+        self.request(endpoint+"/review", "POST", {
+            "verdict": "Inconclusive", "reason": "The imported example needs manual verification.",
+            "analyst": "SOC Lab Analyst"})
+        self.assertEqual(self.request("/api/analyst-workflow")["findings"][0]["verdict"], "Inconclusive")
+        self.request(endpoint+"/review", "POST", {
+            "verdict": "False positive",
+            "reason": "Further synthetic validation showed benign demonstration data.",
+            "analyst": "SOC Lab Analyst"})
+        before = self.request("/api/analyst-workflow")
+        self.assertEqual(before["findings"][0]["verdict"], "False positive")
+        self.assertEqual(len(before["review_history"]), 2)
+        self.assertEqual(before["summary"]["reviewed"], 1)
+        with self.assertRaises(HTTPError) as blocked_existing:
+            self.request(endpoint+"/escalate", "POST", {
+                "mode": "existing", "incident_id": "INC-0C03",
+                "analyst": "SOC Lab Analyst",
+                "explanation": "Try to link a finding rejected as false positive."})
+        self.assertEqual(blocked_existing.exception.code, 400)
+        with self.assertRaises(HTTPError) as blocked_new:
+            self.request(endpoint+"/escalate", "POST", {
+                "mode": "new", "incident_id": "",
+                "analyst": "SOC Lab Analyst",
+                "explanation": "Try to create a case for a false positive."})
+        self.assertEqual(blocked_new.exception.code, 400)
+        self.assertEqual(self.request("/api/analyst-workflow")["summary"]["total_manual_escalations"], 0)
+        mod.init_database()
+        after = self.request("/api/analyst-workflow")
+        self.assertEqual(after["findings"][0]["verdict"], "False positive")
+        self.assertEqual(len(after["review_history"]), 2)
+        self.assertEqual(after["summary"]["pending"], 0)
+        self.assertEqual(after["summary"]["review_coverage_percent"], 100.0)
+
     def test_phase10_rule_tuning_is_audited(self):
         before = self.request("/api/analyst-workflow")
         self.assertEqual(before["rule_change_history"], [])
