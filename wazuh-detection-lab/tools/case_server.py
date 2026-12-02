@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 from report_view import render_report
+from detection_engineering import initialize as init_detection_rules, rules as detection_rules, update_rule as edit_detection_rule, overview as detection_overview, benchmark as detection_benchmark
 from ingestion_monitor import history as ingestion_history, correlation as ingestion_correlation
 from manager_readiness import status as manager_readiness_status
 from alert_import import initialize as init_alert_import, import_text as import_alert_text, listing as imported_alert_listing, sample_text as alert_sample_text, alert_detail, linked_alerts, link_alert
@@ -99,6 +100,7 @@ def init_database():
         init_evidence(db)
         init_investigation(db)
         init_alert_import(db)
+        init_detection_rules(db)
         # Add fields without dropping or recreating existing incident/activity rows.
         existing = {r["name"] for r in db.execute("PRAGMA table_info(incidents)")}
         new_columns = {
@@ -287,6 +289,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.wfile.write(payload)
         if route == "/api/health":
             return self.send_json({"status": "ok", "mode": "local-simulation", "database": "SQLite"})
+        if route == "/api/detection-engineering/overview":
+            with connect() as db:
+                return self.send_json(detection_overview(db))
+        if route == "/api/detection-engineering/benchmark":
+            with connect() as db:
+                return self.send_json(detection_benchmark(db))
+        if route == "/api/detection-engineering/rules":
+            with connect() as db:
+                return self.send_json({"rules": detection_rules(db), "read_only_recommendations": True})
         if route == "/api/ingestion/history":
             with connect() as db:
                 return self.send_json(ingestion_history(db))
@@ -545,6 +556,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "Database operation failed"}, 500)
 
     def do_PATCH(self):
+        route = urlparse(self.path).path
+        parts = route.strip("/").split("/")
+        if len(parts) == 4 and parts[:3] == ["api","detection-engineering","rules"]:
+            try:
+                body = self.read_body()
+                with connect() as db:
+                    updated = edit_detection_rule(db, parts[3], body)
+                return self.send_json({"rule": updated})
+            except LookupError as exc:
+                return self.send_json({"error": str(exc)}, 404)
+            except (ValueError,json.JSONDecodeError,UnicodeDecodeError) as exc:
+                return self.send_json({"error": str(exc)}, 400)
         self.change(note=False)
 
     def do_POST(self):
