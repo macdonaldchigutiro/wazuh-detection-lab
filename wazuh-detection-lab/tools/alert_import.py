@@ -12,6 +12,7 @@ import json
 import re
 import sqlite3
 from datetime import datetime, timezone
+from ingestion_monitor import initialize as init_ingestion_monitor, record_run
 
 MAX_BYTES = 1048576
 MAX_ALERTS = 250
@@ -83,6 +84,7 @@ def initialize(db: sqlite3.Connection) -> None:
     )""")
     db.execute("CREATE INDEX IF NOT EXISTS ix_imported_alert_links_incident ON imported_alert_links(incident_id)")
     db.execute("CREATE INDEX IF NOT EXISTS ix_imported_alert_links_alert ON imported_alert_links(imported_alert_id)")
+    init_ingestion_monitor(db)
 
 
 def parse_document(content: str) -> list[dict]:
@@ -178,7 +180,7 @@ def normalize(record: dict) -> dict:
     }
 
 
-def import_text(db: sqlite3.Connection, content: str, origin="file-import") -> dict:
+def import_text(db: sqlite3.Connection, content: str, origin="file-import", source_name="") -> dict:
     if origin not in MODES:
         raise ValueError("Invalid import origin")
     validated = []
@@ -200,9 +202,12 @@ def import_text(db: sqlite3.Connection, content: str, origin="file-import") -> d
            item["manager_name"], item["source_ip"], item["username"], item["mitre_ids"],
            item["location"], origin, item["raw_json"], timestamp))
         inserted += result.rowcount
+    record = record_run(db, origin=origin, filename=source_name,
+                        text=content, received=len(validated), imported=inserted,
+                        duplicates=len(validated) - inserted)
     return {"received": len(validated), "imported": inserted,
             "duplicates": len(validated) - inserted, "origin": origin,
-            "mode": "offline-import"}
+            "mode": "offline-import", "checkpoint": record}
 
 
 def listing(db: sqlite3.Connection, ip: str = "") -> dict:
