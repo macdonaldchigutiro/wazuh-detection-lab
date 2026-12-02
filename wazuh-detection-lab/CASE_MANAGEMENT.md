@@ -397,3 +397,22 @@ With your five imported alerts and enabled Phase 9 rules, expect the Phase 10 qu
 **Privacy and safety:** The current dashboard has **no authentication**. Never expose port `8765` publicly; keep it bound to `127.0.0.1`. Do not import sensitive production credentials or personal logs for portfolio demonstrations. No automatic containment, network scans or external security response actions occur.
 
 Run all Python regression tests: `python -X utf8 -m unittest discover -s tests -v`.
+
+## Phase 10B — Safeguarded review UX and regression
+
+Phase 10B improves the existing offline analyst workflow **without modifying existing incident, review or audit records**.
+
+- **Saved verdicts are restored** in the review dropdown when Case Management reloads. The analyst input also restores the name of the analyst who saved the most recent review. This prevents the earlier confusing default of “True positive” appearing for an already-saved “Inconclusive” finding.
+- **Escalation controls reflect the saved verdict.** Unreviewed and False positive findings display a clear explanation and their escalation button is disabled. Selecting a different verdict locally does not enable escalation until the new review is explicitly saved with its rationale. The backend independently rejects attempted escalation for an unreviewed or False positive finding.
+- **New incident mode** hides the existing-incident selector and explains that a new case will be created in New state with supporting imported alerts. Existing incident mode shows a selector that excludes Closed incidents; the server also rejects manual escalation to Closed cases. Only pressing **Escalate finding manually** initiates creation/linking.
+- **Auditable revisions remain preserved.** Changing a saved verdict produces a new review-history entry; restarting does not reset the most recent decision. Rule tuning history and existing incident links are unaffected.
+
+### Smoke test
+
+1. Open the Phase 10 investigation queue and find the already-reviewed DE-002 imported-file finding for `198.51.100.45`. It should display **Inconclusive** as both its saved verdict and selected dropdown value.
+2. On an unreviewed finding, select False positive and save with a reason (minimum ten characters). The escalation button becomes disabled with a warning. Changing the dropdown to True positive **without saving** must not unlock escalation.
+3. Save the same finding as Inconclusive with a new reason. Confirm the button becomes enabled and the Analyst Review Audit contains both decisions.
+4. Select **Create a new incident** and provide a substantive escalation justification. Press **Escalate finding manually**. Confirm a new `INC-DE-...` incident appears, status New, with a detection-escalated audit row and supporting imported-alert links. Existing case statuses/priorities remain untouched.
+5. Restart the server and ensure saved verdicts and decisions are still shown accurately.
+
+Automated tests (Windows + Linux CI): `python -X utf8 -m unittest discover -s tests -v`, covering reviewed verdict persistence, false-positive escalation rejection, new incident creation, imported-alert linkage and rule-change audit.
