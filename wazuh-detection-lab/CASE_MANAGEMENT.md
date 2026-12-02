@@ -290,3 +290,42 @@ An analyst may link multiple alerts to an incident and an alert may be reference
 Use existing three **DEMO sample** alerts and two **File import · unverified** alerts. Open any demo alert, review metadata and JSON, link it to INC-0C03 with a substantive reason, check the **Linked imported alerts** section and the printable incident report. Repeat the link to confirm duplicate rejection. Import counts should remain **five**; linkage does not duplicate alerts. Restart to verify linked records persist.
 
 Automated tests: `python -X utf8 -m unittest discover -s tests -v` from the inner `wazuh-detection-lab` folder.
+
+## Phase 8C — Offline ingestion operations and future manager readiness
+
+Phase 8C is safe to run **before** installing a Wazuh manager on a second laptop. The feature remains strictly offline, with `connection_enabled=false` and zero outbound requests.
+
+### Dashboard
+
+From **Detections → C03 → Case Management**, scroll to **Ingestion Monitoring (Phase 8C)**. Its four views are:
+
+1. **Import history**: each *valid* JSON/NDJSON import attempt is recorded, including retries containing only duplicates. Displays the chosen file label or `demo:built-in`, UTC processing time, received/imported/duplicate totals and full SHA-256 hash of file contents. Historical uploads made *before* installing Phase 8C are preserved in `imported_alerts` but do not acquire a fabricated import-run record.
+2. **Source checkpoints**: most recent run ID, file SHA-256, date/time and last locally stored alert-row ID for each source label. These checkpoints record **offline file submissions only**; they are not remote API cursors and do not imply live collection, file offsets or a verified trust boundary.
+3. **Imported alert correlation**: groups current imported alerts by **exact source IP**, with counts, time range, rule IDs, accounts, agents and manually linked incident IDs. Supports an optional IP filter. Correlation is descriptive; shared IPs do not establish attack attribution, compromise or malicious intent. Demo and unverified file imports remain explicitly labelled.
+4. **Manager readiness**: reads optional environment configuration in memory, reports whether private-address host, port and token are *present*, but deliberately never returns hostnames, token values or secrets and never connects to the manager.
+
+### Offline test
+
+- Select **Load 3 demo alerts**. Since the existing three demo alerts are already saved, the import should report **0 imported / 3 duplicates**.
+- Inspect **Import history** for a new `demo:built-in` entry showing 3 received, 0 imported and 3 duplicates.
+- Inspect **Source checkpoints** for a `demo:built-in` entry. Repeat the demo import and confirm another history row but still one latest checkpoint for that source.
+- Inspect **Imported alert correlation**. Expect at least one group for `192.0.2.80` with 3 demo alerts. If existing two file-import records remain, expect a group for `198.51.100.45` with 2 alerts. Previously linked incident references, such as INC-0C03, appear in the matching IP group.
+- Inspect **Manager readiness**. It should say **Offline-only: manager connection disabled**.
+- Restart the application: records, checkpoint rows, saved links, incident notes and existing evidence should persist.
+
+### Local-only API
+
+- `GET /api/ingestion/history`: last 50 successful import attempts plus checkpoints and total count
+- `GET /api/ingestion/correlation` or `?ip=192.0.2.80`: source-IP summaries from current imported alerts
+- `GET /api/ingestion/manager-readiness`: offline-only readiness diagnostics without exposing credentials
+- `POST /api/alerts/import` now optionally accepts `"source_name":"alerts.json"` alongside `content` and `origin`; the server treats it only as a label and never reads a filesystem path.
+
+### Future manager setup (do not enable now)
+
+When Wazuh manager is installed on a separate laptop, introduce a **separate authenticated read-only connector**. It should use validated TLS certificates, least-privilege credentials, no inbound exposure of this dashboard, bounded polling, idempotent remote event IDs, retry checkpoints and error monitoring. The configuration validator currently understands optional process environment variables `WAZUH_MANAGER_HOST` (literal private IPv4/IPv6), `WAZUH_MANAGER_PORT` (1–65535, default 55000) and `WAZUH_MANAGER_TOKEN` (presence check only). These do not activate any network requests. **Do not put a real manager token in source control or screenshots.** The manager and its exporter must remain inaccessible from the public internet; the current local HTTP dashboard has no authentication.
+
+### Tests
+
+Run from the inner app directory: `python -X utf8 -m unittest discover -s tests -v`.
+
+New tests check idempotent imports and history, latest per-source checkpoint persistence, malformed-import refusal, offline source-IP correlation, manually linked incidents in correlation and disabled manager readiness. The 95-event synthetic simulation and imported alert tables remain distinct.
