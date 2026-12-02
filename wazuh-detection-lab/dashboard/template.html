@@ -550,6 +550,9 @@ function renderPersistentCase(c){
   +'<p class="view-note">Import Wazuh alerts.json records as JSON, JSON arrays or NDJSON, or try the labelled demo sample. This does not connect to a Wazuh manager and will not create incidents automatically. Existing simulation and imported records stay separate.</p>'
   +'<div class="wazuh-import-actions"><label>Choose Wazuh JSON/NDJSON file (max 1 MiB, 250 records)<input id="wazuhImportFile" type="file" accept=".json,.jsonl,.ndjson,.txt,application/json"></label><button id="wazuhImportButton" type="button">Import selected file</button><button id="wazuhSampleButton" type="button">Load 3 demo alerts</button></div>'
   +'<p id="wazuhImportMessage" class="incident-message" role="status" aria-live="polite"></p>'
+  +'<section class="analyst-phase10" id="analystPhase10"><h3>SOC Analyst Investigation Queue <small>Phase 10 · offline/manual</small></h3><p class="view-note">Review explainable detection findings, record your verdict and manually escalate with reasons. Imported files remain unverified. Nothing creates or changes incidents automatically.</p><div id="analystPhase10Metrics">Loading review metrics…</div>'
+  +'<div class="analyst-filter"><label>Priority<select id="analystQueuePriority"><option value="">All priorities</option><option>P1</option><option>P2</option><option>P3</option><option>P4</option></select></label><label>Review status<select id="analystQueueStatus"><option value="">All statuses</option><option>Pending review</option><option>Reviewed</option></select></label><button type="button" id="analystQueueApply">Filter queue</button></div>'
+  +'<p id="analystPhase10Message" class="incident-message" role="status"></p><div id="analystPhase10Queue">Loading investigation queue…</div><h4>Detection rule tuning history</h4><div id="analystPhase10Changes">Loading rule history…</div><h4>Analyst review audit</h4><div id="analystPhase10History">Loading review history…</div></section>'
   +'<section class="detection-phase9" id="detectionPhase9"><h3>Detection Engineering &amp; Triage <small>Phase 9 · offline advisory</small></h3><p class="view-note">Adjust local detection thresholds, inspect exact alert evidence, and review suggested severity/priority. No incident changes or automated response actions are made.</p>'
   +'<div id="detectionPhase9Summary">Loading rule evaluation…</div><p id="detectionPhase9Message" role="status" class="incident-message"></p><h4>Customisable detection rules</h4><div id="detectionPhase9Rules">Loading detection rules…</div>'
   +'<h4>Detection results &amp; triage suggestions</h4><div id="detectionPhase9Findings">Loading rule matches…</div>'
@@ -589,7 +592,7 @@ function renderPersistentCase(c){
   button.disabled=true;
   try{const content=await file.text();const result=await incidentRequest('/api/alerts/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content,origin:'file-import',source_name:file.name})});
    message.textContent='File processed: '+result.imported+' imported, '+result.duplicates+' duplicates skipped of '+result.received+' alerts. Imported data has not been verified against a manager.';
-   message.className='incident-message success';input.value='';await loadImportedWazuhAlerts();await loadIngestionMonitoring();await loadDetectionEngineering();
+   message.className='incident-message success';input.value='';await loadImportedWazuhAlerts();await loadIngestionMonitoring();await loadDetectionEngineering();await loadAnalystWorkflow();
   }catch(err){message.textContent='Import rejected: '+err.message;message.className='incident-message error'}
   finally{button.disabled=false}
  };
@@ -598,7 +601,7 @@ function renderPersistentCase(c){
   try{const sample=await incidentRequest('/api/alerts/sample');
    const result=await incidentRequest('/api/alerts/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:sample.content,origin:'sample'})});
    message.textContent='DEMO sample: '+result.imported+' alerts imported, '+result.duplicates+' already stored. These records are synthetic, not live Wazuh alerts.';
-   message.className='incident-message success';await loadImportedWazuhAlerts();await loadIngestionMonitoring();await loadDetectionEngineering();
+   message.className='incident-message success';await loadImportedWazuhAlerts();await loadIngestionMonitoring();await loadDetectionEngineering();await loadAnalystWorkflow();
   }catch(err){message.textContent='Demo import failed: '+err.message;message.className='incident-message error'}
   finally{button.disabled=false}
  };
@@ -607,6 +610,8 @@ function renderPersistentCase(c){
  loadImportedWazuhAlerts();
  loadIngestionMonitoring();
  loadDetectionEngineering();
+ loadAnalystWorkflow();
+ $('#analystQueueApply').onclick=()=>loadAnalystWorkflow();
  $('#ingestionCorrelationFilter').onclick=()=>loadIngestionCorrelation($('#ingestionCorrelationIp').value.trim());
  $('#ingestionCorrelationClear').onclick=()=>{$('#ingestionCorrelationIp').value='';loadIngestionCorrelation()};
  loadCaseLinkedImportedAlerts(c.id);
@@ -721,7 +726,7 @@ async function loadDetectionEngineering(){
    button.disabled=true;
    try{
     await incidentRequest('/api/detection-engineering/rules/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    await loadDetectionEngineering();const m=$('#detectionPhase9Message');if(m){m.textContent='Rule '+id+' saved; recommendations refreshed.';m.className='incident-message success'}
+    await loadDetectionEngineering();await loadAnalystWorkflow();const m=$('#detectionPhase9Message');if(m){m.textContent='Rule '+id+' saved; recommendations refreshed.';m.className='incident-message success'}
    }catch(e){const m=$('#detectionPhase9Message');if(m){m.textContent='Rule not saved: '+e.message;m.className='incident-message error'}}finally{button.disabled=false}
   });
   findEl.innerHTML=data.findings.length?data.findings.map(f=>'<article class="detection-finding"><strong>'+esc(f.rule_id)+' · '+esc(f.rule_title)+'</strong><small>'+esc(f.source_ip)+' · '+esc(f.account||'—')+' · '+esc(f.agent||'—')+'</small><p>'+esc(f.explanation)+'</p><small>Recommended '+esc(f.severity)+' / '+esc(f.priority)+' · '+esc(f.origin)+' · '+formatAuditTime(f.event_time)+'</small><small>Supporting imported alert IDs: '+esc(f.alert_ids.join(', '))+' · Advisory only</small></article>').join(''):'<p class="view-note">No current rule matches; this does not prove traffic is benign.</p>';
