@@ -225,6 +225,63 @@ class CaseServerTest(unittest.TestCase):
         self.assertEqual(case["activity"][0]["detail"], "Previously saved evidence")
         self.request("/api/cases/INC-0C03", "PATCH", {"status": "Triaged"})
 
+    def test_phase8c_import_history_checkpoints_and_unchanged_data(self):
+        source = self.request("/api/alerts/sample")["content"]
+        result = self.request("/api/alerts/import", "POST", {
+            "content": source, "origin": "sample"})
+        self.assertEqual(result["imported"], 3)
+        self.assertEqual(result["checkpoint"]["source_key"], "demo:built-in")
+        repeated = self.request("/api/alerts/import", "POST", {
+            "content": source, "origin": "sample"})
+        self.assertEqual(repeated["duplicates"], 3)
+        history = self.request("/api/ingestion/history")
+        self.assertEqual(history["run_count"], 2)
+        self.assertEqual(history["runs"][0]["imported"], 0)
+        self.assertEqual(history["runs"][0]["duplicates"], 3)
+        self.assertEqual(history["checkpoints"][0]["last_import_run_id"],
+                         history["runs"][0]["id"])
+        file_result = self.request("/api/alerts/import", "POST", {
+            "content": source, "origin": "file-import",
+            "source_name": "copied-alerts.json"})
+        self.assertEqual(file_result["imported"], 0)
+        self.assertEqual(file_result["checkpoint"]["source_key"], "file:copied-alerts.json")
+        self.assertEqual(self.request("/api/alerts/imported")["total"], 3)
+        mod.init_database()
+        after = self.request("/api/ingestion/history")
+        self.assertEqual(after["run_count"], 3)
+        self.assertEqual(len(after["checkpoints"]), 2)
+        with self.assertRaises(HTTPError) as malformed:
+            self.request("/api/alerts/import", "POST", {
+                "content": '{"broken"', "origin": "file-import", "source_name": "bad.json"})
+        self.assertEqual(malformed.exception.code, 400)
+        self.assertEqual(self.request("/api/ingestion/history")["run_count"], 3)
+
+    def test_phase8c_correlated_ip_and_readiness_offline(self):
+        source = self.request("/api/alerts/sample")["content"]
+        self.request("/api/alerts/import", "POST", {"content": source, "origin": "sample"})
+        result = self.request("/api/ingestion/correlation")
+        self.assertEqual(result["total_groups"], 1)
+        group = result["groups"][0]
+        self.assertEqual(group["source_ip"], "192.0.2.80")
+        self.assertEqual(group["total_alerts"], 3)
+        self.assertEqual(group["max_rule_level"], 10)
+        self.assertEqual(group["accounts"], ["demo-admin"])
+        correlated = self.request("/api/ingestion/correlation?ip=192.0.2.80")
+        self.assertEqual(correlated["groups"][0]["total_alerts"], 3)
+        with self.assertRaises(HTTPError) as invalid:
+            self.request("/api/ingestion/correlation?ip=bad-ip")
+        self.assertEqual(invalid.exception.code, 400)
+        readiness = self.request("/api/ingestion/manager-readiness")
+        self.assertFalse(readiness["connection_enabled"])
+        self.assertEqual(readiness["network_requests_performed"], 0)
+        self.assertNotIn("manager_host", readiness)
+        self.assertNotIn("token", readiness)
+        self.request("/api/alerts/imported/1/link", "POST", {
+            "incident_id": "INC-0C03",
+            "justification": "Correlating an imported demo alert with this lab case."})
+        group2 = self.request("/api/ingestion/correlation")["groups"][0]
+        self.assertEqual(group2["linked_incidents"], ["INC-0C03"])
+
     def test_phase8b_alert_drilldown_manual_link_report_and_csv(self):
         result = self.request("/api/alerts/sample")
         self.request("/api/alerts/import", "POST",
