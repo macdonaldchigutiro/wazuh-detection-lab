@@ -394,6 +394,7 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 .case-jump-flash{animation:case-jump-outline 1.7s ease-out}
 @keyframes case-jump-outline{0%{outline:3px solid #327fae;outline-offset:6px;background:#e8f4ff}100%{outline:3px solid transparent;outline-offset:0;background:transparent}}
 @media(prefers-reduced-motion:reduce){.case-jump-flash{animation:none}}
+.inline-history-link{border:0;background:transparent;color:#15527d;text-decoration:underline;font:inherit;font-weight:700;cursor:pointer;padding:2px 4px}
 </style>
 </head>
 <body>
@@ -804,7 +805,7 @@ async function loadDetectionEngineering(){
    button.disabled=true;
    try{
     await incidentRequest('/api/detection-engineering/rules/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    await loadDetectionEngineering();await loadAnalystWorkflow();const m=$('#detectionPhase9Message');if(m){m.textContent='Rule '+id+' saved; recommendations refreshed.';m.className='incident-message success'}
+    await loadDetectionEngineering();await loadAnalystWorkflow();const m=$('#detectionPhase9Message');if(m){m.innerHTML='Rule '+esc(id)+' saved and audited. <button type="button" id="viewRuleHistoryAfterSave" class="inline-history-link">View rule tuning history</button>';m.className='incident-message success';const jump=$('#viewRuleHistoryAfterSave');if(jump)jump.onclick=()=>{const heading=$('#analystRuleHistory');if(heading){heading.scrollIntoView({behavior:'smooth',block:'start'});heading.classList.remove('case-jump-flash');void heading.offsetWidth;heading.classList.add('case-jump-flash')}}}
    }catch(e){const m=$('#detectionPhase9Message');if(m){m.textContent='Rule not saved: '+e.message;m.className='incident-message error'}}finally{button.disabled=false}
   });
   findEl.innerHTML=data.findings.length?data.findings.map(f=>'<article class="detection-finding"><strong>'+esc(f.rule_id)+' · '+esc(f.rule_title)+'</strong><small>'+esc(f.source_ip)+' · '+esc(f.account||'—')+' · '+esc(f.agent||'—')+'</small><p>'+esc(f.explanation)+'</p><small>Recommended '+esc(f.severity)+' / '+esc(f.priority)+' · '+esc(f.origin)+' · '+formatAuditTime(f.event_time)+'</small><small>Supporting imported alert IDs: '+esc(f.alert_ids.join(', '))+' · Advisory only</small></article>').join(''):'<p class="view-note">No current rule matches; this does not prove traffic is benign.</p>';
