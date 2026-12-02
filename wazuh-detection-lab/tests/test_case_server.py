@@ -225,6 +225,89 @@ class CaseServerTest(unittest.TestCase):
         self.assertEqual(case["activity"][0]["detail"], "Previously saved evidence")
         self.request("/api/cases/INC-0C03", "PATCH", {"status": "Triaged"})
 
+    def test_phase10_queue_review_escalate_and_persist(self):
+        sample = self.request("/api/alerts/sample")["content"]
+        self.request("/api/alerts/import", "POST",
+                     {"content": sample, "origin": "sample"})
+        dashboard = self.request("/api/analyst-workflow")
+        self.assertEqual(dashboard["summary"]["active_findings"], 1)
+        self.assertEqual(dashboard["summary"]["pending"], 1)
+        finding = dashboard["findings"][0]
+        key = finding["finding_key"]
+        self.assertTrue(key.startswith("FD-"))
+        self.assertEqual(finding["review_status"], "Pending review")
+        with self.assertRaises(HTTPError) as premature:
+            self.request("/api/analyst-workflow/"+key+"/escalate", "POST", {
+                "mode": "existing", "incident_id": "INC-0C03",
+                "analyst": "Lab reviewer",
+                "explanation": "Review must precede analyst escalation"})
+        self.assertEqual(premature.exception.code, 400)
+        self.request("/api/analyst-workflow/"+key+"/review", "POST", {
+            "verdict": "True positive", "reason": "Sample demonstrates failed logins then success",
+            "analyst": "Lab reviewer"})
+        reviewed = self.request("/api/analyst-workflow")
+        self.assertEqual(reviewed["summary"]["reviewed"], 1)
+        self.assertEqual(reviewed["summary"]["review_coverage_percent"], 100.0)
+        linked = self.request("/api/analyst-workflow/"+key+"/escalate", "POST", {
+            "mode": "existing", "incident_id": "INC-0C03",
+            "analyst": "Lab reviewer",
+            "explanation": "This imported demonstration is relevant to the incident."})["escalation"]
+        self.assertEqual(linked["incident_id"], "INC-0C03")
+        self.assertEqual(len(self.request("/api/cases/INC-0C03/imported-alerts")["alerts"]), 3)
+        self.assertTrue(any(a["action"] == "Detection escalated"
+                            for a in self.request("/api/cases/INC-0C03")["activity"]))
+        self.assertEqual(self.request("/api/analyst-workflow")["summary"]["total_manual_escalations"], 1)
+        with self.assertRaises(HTTPError) as duplicate:
+            self.request("/api/analyst-workflow/"+key+"/escalate", "POST", {
+                "mode": "existing", "incident_id": "INC-0C03",
+                "analyst": "Lab reviewer",
+                "explanation": "This imported demonstration is relevant to the incident."})
+        self.assertEqual(duplicate.exception.code, 400)
+        mod.init_database()
+        self.assertEqual(self.request("/api/analyst-workflow")["summary"]["reviewed"], 1)
+
+    def test_phase10_false_positive_blocked_and_new_case(self):
+        sample = self.request("/api/alerts/sample")["content"]
+        self.request("/api/alerts/import", "POST",
+                     {"content": sample, "origin": "sample"})
+        key = self.request("/api/analyst-workflow")["findings"][0]["finding_key"]
+        endpoint = "/api/analyst-workflow/"+key
+        self.request(endpoint+"/review", "POST", {
+            "verdict": "False positive",
+            "reason": "This is a synthetic false alarm scenario for the lab.",
+            "analyst": "Lab reviewer"})
+        payload = {"mode": "new", "incident_id": "", "analyst": "Lab reviewer",
+                   "explanation": "Manually create a controlled offline detection case."}
+        with self.assertRaises(HTTPError) as blocked:
+            self.request(endpoint+"/escalate", "POST", payload)
+        self.assertEqual(blocked.exception.code, 400)
+        self.request(endpoint+"/review", "POST", {
+            "verdict": "Inconclusive",
+            "reason": "More investigation is needed before a final verdict.",
+            "analyst": "Lab reviewer"})
+        new = self.request(endpoint+"/escalate", "POST", payload)["escalation"]
+        self.assertTrue(new["incident_id"].startswith("INC-DE-"))
+        incident = self.request("/api/cases/"+new["incident_id"])
+        self.assertEqual(incident["status"], "New")
+        self.assertEqual(incident["priority"], "P2")
+        self.assertEqual(len(self.request("/api/cases/"+new["incident_id"]+"/imported-alerts")["alerts"]), 3)
+        self.assertEqual(self.request("/api/analyst-workflow")["summary"]["total_manual_escalations"], 1)
+
+    def test_phase10_rule_tuning_is_audited(self):
+        before = self.request("/api/analyst-workflow")
+        self.assertEqual(before["rule_change_history"], [])
+        self.request("/api/detection-engineering/rules/DE-001", "PATCH",
+                     {"minimum_events": 2})
+        changed = self.request("/api/analyst-workflow")
+        self.assertEqual(len(changed["rule_change_history"]), 1)
+        self.assertEqual(changed["rule_change_history"][0]["changes"]["minimum_events"],
+                         {"before": 3, "after": 2})
+        self.request("/api/detection-engineering/rules/DE-001", "PATCH",
+                     {"minimum_events": 2})
+        self.assertEqual(len(self.request("/api/analyst-workflow")["rule_change_history"]), 1)
+        mod.init_database()
+        self.assertEqual(len(self.request("/api/analyst-workflow")["rule_change_history"]), 1)
+
     def test_phase9_explainable_detections_and_fixture_metrics(self):
         demo = self.request("/api/alerts/sample")["content"]
         self.request("/api/alerts/import", "POST", {"content": demo, "origin": "sample"})
