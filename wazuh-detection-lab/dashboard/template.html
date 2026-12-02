@@ -395,6 +395,18 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 @keyframes case-jump-outline{0%{outline:3px solid #327fae;outline-offset:6px;background:#e8f4ff}100%{outline:3px solid transparent;outline-offset:0;background:transparent}}
 @media(prefers-reduced-motion:reduce){.case-jump-flash{animation:none}}
 .inline-history-link{border:0;background:transparent;color:#15527d;text-decoration:underline;font:inherit;font-weight:700;cursor:pointer;padding:2px 4px}
+
+/* Human-readable detection rule audit cards */
+.rule-audit-card{padding:16px}
+.rule-audit-header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 14px}
+.rule-audit-header strong{color:#183f64;font-size:14px}
+.rule-audit-header small{color:#667e97}
+.rule-audit-changes{margin:12px 0;border-top:1px solid #e0eaf3}
+.rule-audit-change{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid #e0eaf3}
+.rule-audit-field{color:#294c6d;font-size:12px;font-weight:700}
+.rule-audit-values{display:flex;align-items:center;gap:12px;font-size:13px;font-variant-numeric:tabular-nums}
+.rule-audit-before{color:#6d8295;text-decoration:line-through}
+.rule-audit-after{color:#18476e;background:#eaf3fa;border:1px solid #cde0f0;border-radius:6px;padding:5px 11px}
 </style>
 </head>
 <body>
@@ -781,7 +793,17 @@ async function loadAnalystWorkflow(){
       await loadAnalystWorkflow();const m=$('#analystPhase10Message');if(m){m.textContent='Manual escalation saved to '+result.escalation.incident_id+'; supporting alerts linked.';m.className='incident-message success'}
     }catch(e){const m=$('#analystPhase10Message');if(m){m.textContent='Escalation rejected: '+e.message;m.className='incident-message error'}}finally{btn.disabled=false}
   });
-  changes.innerHTML=d.rule_change_history.length?d.rule_change_history.map(c=>'<article class="analyst-history"><strong>'+esc(c.rule_id)+'</strong> · '+formatAuditTime(c.changed_at)+'<small>'+esc(c.actor)+'</small><pre>'+esc(JSON.stringify(c.changes,null,2))+'</pre></article>').join(''):'<p class="view-note">No rule edits have been recorded since Phase 10 was installed.</p>';
+  const friendlyRuleField={minimum_events:'Minimum authentication events',window_seconds:'Detection window (seconds)',minimum_level:'Minimum Wazuh alert level',suggested_priority:'Suggested priority',suggested_severity:'Suggested severity',enabled:'Rule enabled'};
+  const displayRuleValue=v=>typeof v==='boolean'?(v?'Enabled':'Disabled'):String(v??'—');
+  changes.innerHTML=d.rule_change_history.length?d.rule_change_history.map(c=>{
+   const rows=Object.entries(c.changes||{}).map(([field,diff])=>
+    '<div class="rule-audit-change"><span class="rule-audit-field">'+esc(friendlyRuleField[field]||field.replace(/_/g,' '))+'</span>'
+    +'<span class="rule-audit-values"><span class="rule-audit-before">'+esc(displayRuleValue(diff.before))+'</span><span aria-hidden="true">→</span><strong class="rule-audit-after">'+esc(displayRuleValue(diff.after))+'</strong></span></div>'
+   ).join('');
+   return '<article class="analyst-history rule-audit-card"><div class="rule-audit-header"><strong>'+esc(c.rule_id)+' — Detection rule updated</strong><small>'+formatAuditTime(c.changed_at)+'</small></div>'
+     +'<div class="rule-audit-changes">'+(rows||'<span class="view-note">No field changes recorded</span>')+'</div>'
+     +'<small>Changed by: '+esc(c.actor)+'</small></article>';
+  }).join(''):'<p class="view-note">No rule edits have been recorded since Phase 10 was installed.</p>';
   history.innerHTML=d.review_history.length?d.review_history.map(h=>'<article class="analyst-history"><strong>'+esc(h.verdict)+'</strong> · '+esc(h.finding_key)+'<small>'+formatAuditTime(h.reviewed_at)+' · '+esc(h.analyst)+'</small><p>'+esc(h.reason)+'</p></article>').join(''):'<p class="view-note">No analyst verdicts have been recorded yet.</p>';
  }catch(e){metrics.textContent='Analyst workflow unavailable: '+e.message;queue.textContent='Unable to load queue';changes.textContent='Rule history unavailable';history.textContent='Review history unavailable'}
 }
