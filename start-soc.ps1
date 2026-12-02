@@ -73,7 +73,7 @@ try {
 
     if (-not (Test-Path -LiteralPath $templateFile)) { throw "Dashboard template missing: $templateFile" }
     $template = Get-Content -LiteralPath $templateFile -Raw -Encoding UTF8
-    $requiredFeatures = @('formatAuditTime(', 'audit-expander', 'Print / Save PDF report', 'incidentPriority', 'incidentResolution', 'incidentClosure', 'evidenceRecords', 'evidenceAdd', 'Verify SHA-256', 'investigationPanel', 'investigationData', 'findingSave', 'wazuhImportPanel', 'wazuhImportButton', 'wazuhAlertDetail', 'wazuhLinkedCaseRecords', 'ingestionPhase8c', 'ingestionCorrelation', 'detectionPhase9', 'detectionPhase9Summary')
+    $requiredFeatures = @('formatAuditTime(', 'audit-expander', 'Print / Save PDF report', 'incidentPriority', 'incidentResolution', 'incidentClosure', 'evidenceRecords', 'evidenceAdd', 'Verify SHA-256', 'investigationPanel', 'investigationData', 'findingSave', 'wazuhImportPanel', 'wazuhImportButton', 'wazuhAlertDetail', 'wazuhLinkedCaseRecords', 'ingestionPhase8c', 'ingestionCorrelation', 'detectionPhase9', 'detectionPhase9Summary', 'analystPhase10', 'analystPhase10Queue')
     foreach ($feature in $requiredFeatures) {
         if (-not $template.Contains($feature)) {
             throw "Your dashboard template is outdated (missing $feature). Run git pull --ff-only origin main from the outer project folder."
@@ -94,6 +94,8 @@ try {
     if (-not (Test-Path -LiteralPath $monitorModule) -or -not (Test-Path -LiteralPath $readinessModule)) { throw "Phase 8C monitoring modules are missing. Pull the latest GitHub changes." }
     $detectionEngine = Join-Path $app "tools\detection_engineering.py"
     if (-not (Test-Path -LiteralPath $detectionEngine)) { throw "Phase 9 detection module missing. Pull the latest GitHub changes." }
+    $analystWorkflowModule = Join-Path $app "tools\analyst_workflow.py"
+    if (-not (Test-Path -LiteralPath $analystWorkflowModule)) { throw "Phase 10 analyst workflow module is missing. Pull the latest changes." }
     $python = (Get-Command python -ErrorAction Stop).Source
     Write-Host "Generating the latest dashboard with $python..."
     & $python -X utf8 $labFile
@@ -150,7 +152,8 @@ try {
                 -not $dashboard.Content.Contains('wazuhImportPanel') -or
                 -not $dashboard.Content.Contains('wazuhAlertDetail') -and
                 $dashboard.Content.Contains('ingestionPhase8c') -and
-                $dashboard.Content.Contains('detectionPhase9')) {
+                $dashboard.Content.Contains('detectionPhase9') -and
+                $dashboard.Content.Contains('analystPhase10')) {
                 $ok = $false
                 $errorDetail = "Dashboard HTML is missing required current features."
             }
@@ -200,6 +203,9 @@ try {
     $fixtureHealth = Invoke-RestMethod -Uri "$base/api/detection-engineering/benchmark" -TimeoutSec 5 -ErrorAction Stop
     if ($fixtureHealth.total -ne 6) { throw "Phase 9 labelled test fixture did not load." }
     Write-Host "Verified Phase 9 Detection Rules and Fixture Benchmark APIs"
+    $analystHealth = Invoke-RestMethod -Uri "$base/api/analyst-workflow" -TimeoutSec 5 -ErrorAction Stop
+    if ($null -eq $analystHealth.summary -or $null -eq $analystHealth.findings) { throw "Phase 10 analyst workflow API returned invalid data." }
+    Write-Host "Verified Phase 10 Analyst Queue and Review API"
     Write-Host "Verified dashboard features: UTC dates, expandable notes, PDF reports, Phase 5 response controls"
     Write-Host "Saved case manager: $base/"
     Write-Host "New server PID: $($process.Id)"
