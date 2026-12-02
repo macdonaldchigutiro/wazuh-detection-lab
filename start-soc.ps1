@@ -73,7 +73,7 @@ try {
 
     if (-not (Test-Path -LiteralPath $templateFile)) { throw "Dashboard template missing: $templateFile" }
     $template = Get-Content -LiteralPath $templateFile -Raw -Encoding UTF8
-    $requiredFeatures = @('formatAuditTime(', 'audit-expander', 'Print / Save PDF report', 'incidentPriority', 'incidentResolution', 'incidentClosure', 'evidenceRecords', 'evidenceAdd', 'Verify SHA-256', 'investigationPanel', 'investigationData', 'findingSave', 'wazuhImportPanel', 'wazuhImportButton', 'wazuhAlertDetail', 'wazuhLinkedCaseRecords')
+    $requiredFeatures = @('formatAuditTime(', 'audit-expander', 'Print / Save PDF report', 'incidentPriority', 'incidentResolution', 'incidentClosure', 'evidenceRecords', 'evidenceAdd', 'Verify SHA-256', 'investigationPanel', 'investigationData', 'findingSave', 'wazuhImportPanel', 'wazuhImportButton', 'wazuhAlertDetail', 'wazuhLinkedCaseRecords', 'ingestionPhase8c', 'ingestionCorrelation')
     foreach ($feature in $requiredFeatures) {
         if (-not $template.Contains($feature)) {
             throw "Your dashboard template is outdated (missing $feature). Run git pull --ff-only origin main from the outer project folder."
@@ -89,6 +89,9 @@ try {
     if (-not (Test-Path -LiteralPath $investigationModule)) { throw "Phase 7 investigation module missing. Pull latest GitHub changes." }
     $importModule = Join-Path $app "tools\alert_import.py"
     if (-not (Test-Path -LiteralPath $importModule)) { throw "Phase 8 import module missing. Pull the latest GitHub changes." }
+    $monitorModule = Join-Path $app "tools\ingestion_monitor.py"
+    $readinessModule = Join-Path $app "tools\manager_readiness.py"
+    if (-not (Test-Path -LiteralPath $monitorModule) -or -not (Test-Path -LiteralPath $readinessModule)) { throw "Phase 8C monitoring modules are missing. Pull the latest GitHub changes." }
     $python = (Get-Command python -ErrorAction Stop).Source
     Write-Host "Generating the latest dashboard with $python..."
     & $python -X utf8 $labFile
@@ -143,7 +146,8 @@ try {
                 -not $dashboard.Content.Contains('evidenceRecords') -or
                 -not $dashboard.Content.Contains('investigationPanel') -or
                 -not $dashboard.Content.Contains('wazuhImportPanel') -or
-                -not $dashboard.Content.Contains('wazuhAlertDetail')) {
+                -not $dashboard.Content.Contains('wazuhAlertDetail') -and
+                $dashboard.Content.Contains('ingestionPhase8c')) {
                 $ok = $false
                 $errorDetail = "Dashboard HTML is missing required current features."
             }
@@ -183,6 +187,11 @@ try {
     $existingAlertApi = Invoke-RestMethod -Uri "$base/api/cases/INC-0C03/imported-alerts" -TimeoutSec 3 -ErrorAction Stop
     if ($null -eq $existingAlertApi.alerts) { throw "Imported alert-to-incident link API is not available." }
     Write-Host "Verified Imported Alert Linking API: $base/api/cases/INC-0C03/imported-alerts"
+    $ingestionHealth = Invoke-RestMethod -Uri "$base/api/ingestion/history" -TimeoutSec 3 -ErrorAction Stop
+    if ($null -eq $ingestionHealth.run_count) { throw "Phase 8C history API response is invalid." }
+    $managerHealth = Invoke-RestMethod -Uri "$base/api/ingestion/manager-readiness" -TimeoutSec 3 -ErrorAction Stop
+    if ($managerHealth.connection_enabled -ne $false) { throw "Manager connection must stay disabled until a secure connector is implemented." }
+    Write-Host "Verified Phase 8C Import History API and offline-only manager readiness"
     Write-Host "Verified dashboard features: UTC dates, expandable notes, PDF reports, Phase 5 response controls"
     Write-Host "Saved case manager: $base/"
     Write-Host "New server PID: $($process.Id)"
