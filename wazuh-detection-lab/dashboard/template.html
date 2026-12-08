@@ -1132,7 +1132,7 @@ function renderMailItems(){
  root.innerHTML=list.length?list.map(x=>
   '<button type="button" class="mail-item'+(x.is_read?'':' unread')+(mailSelected===x.id?' selected':'')+'" data-mail-id="'+esc(x.id)+'" aria-label="Read notification: '+esc(x.subject)+'"><span class="mail-symbol">'+(x.is_read?'✉':'●')+'</span>'
   +'<span class="mail-item-body"><strong>'+esc(x.subject)+'</strong><small>'+esc(x.detail)+'</small><small>'+esc(x.category)+' · '+(x.is_starred?'★ Starred':'Local activity')+'</small></span>'
-  +'<span class="mail-item-time">'+esc(formatAuditTime(x.timestamp))+'</span></button>').join('')
+  +'<span class="mail-item-time">'+formatAuditTime(x.timestamp)+'</span></button>').join('')
   :'<p class="mail-empty">No notifications match this filter.</p>';
  root.querySelectorAll('[data-mail-id]').forEach(b=>b.onclick=async()=>{
   mailSelected=b.dataset.mailId;const x=mailData.items.find(n=>n.id===mailSelected);
