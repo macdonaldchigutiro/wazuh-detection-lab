@@ -73,7 +73,7 @@ try {
 
     if (-not (Test-Path -LiteralPath $templateFile)) { throw "Dashboard template missing: $templateFile" }
     $template = Get-Content -LiteralPath $templateFile -Raw -Encoding UTF8
-    $requiredFeatures = @('formatAuditTime(', 'audit-expander', 'Print / Save PDF report', 'incidentPriority', 'incidentResolution', 'incidentClosure', 'evidenceRecords', 'evidenceAdd', 'Verify SHA-256', 'investigationPanel', 'investigationData', 'findingSave', 'wazuhImportPanel', 'wazuhImportButton', 'wazuhAlertDetail', 'wazuhLinkedCaseRecords', 'ingestionPhase8c', 'ingestionCorrelation', 'detectionPhase9', 'detectionPhase9Summary', 'analystPhase10', 'analystPhase10Queue')
+    $requiredFeatures = @('formatAuditTime(', 'audit-expander', 'Print / Save PDF report', 'incidentPriority', 'incidentResolution', 'incidentClosure', 'evidenceRecords', 'evidenceAdd', 'Verify SHA-256', 'investigationPanel', 'investigationData', 'findingSave', 'wazuhImportPanel', 'wazuhImportButton', 'wazuhAlertDetail', 'wazuhLinkedCaseRecords', 'ingestionPhase8c', 'ingestionCorrelation', 'detectionPhase9', 'detectionPhase9Summary', 'analystPhase10', 'analystPhase10Queue', 'mail-centre', 'mailItems', 'mailReader')
     foreach ($feature in $requiredFeatures) {
         if (-not $template.Contains($feature)) {
             throw "Your dashboard template is outdated (missing $feature). Run git pull --ff-only origin main from the outer project folder."
@@ -96,6 +96,9 @@ try {
     if (-not (Test-Path -LiteralPath $detectionEngine)) { throw "Phase 9 detection module missing. Pull the latest GitHub changes." }
     $analystWorkflowModule = Join-Path $app "tools\analyst_workflow.py"
     if (-not (Test-Path -LiteralPath $analystWorkflowModule)) { throw "Phase 10 analyst workflow module is missing. Pull the latest changes." }
+    $notificationModule = Join-Path $app "tools\notification_centre.py"
+    $networkArt = Join-Path $app "dashboard\soc-network.svg"
+    if (-not (Test-Path -LiteralPath $notificationModule) -or -not (Test-Path -LiteralPath $networkArt)) { throw "The Mail & Notifications module or network artwork is missing. Pull the latest changes." }
     $python = (Get-Command python -ErrorAction Stop).Source
     Write-Host "Generating the latest dashboard with $python..."
     & $python -X utf8 $labFile
@@ -150,10 +153,12 @@ try {
                 -not $dashboard.Content.Contains('evidenceRecords') -or
                 -not $dashboard.Content.Contains('investigationPanel') -or
                 -not $dashboard.Content.Contains('wazuhImportPanel') -or
-                -not $dashboard.Content.Contains('wazuhAlertDetail') -and
-                $dashboard.Content.Contains('ingestionPhase8c') -and
-                $dashboard.Content.Contains('detectionPhase9') -and
-                $dashboard.Content.Contains('analystPhase10')) {
+                -not $dashboard.Content.Contains('wazuhAlertDetail') -or
+                -not $dashboard.Content.Contains('ingestionPhase8c') -or
+                -not $dashboard.Content.Contains('detectionPhase9') -or
+                -not $dashboard.Content.Contains('analystPhase10') -or
+                -not $dashboard.Content.Contains('mail-centre') -or
+                -not $dashboard.Content.Contains('mailReader')) {
                 $ok = $false
                 $errorDetail = "Dashboard HTML is missing required current features."
             }
@@ -206,6 +211,11 @@ try {
     $analystHealth = Invoke-RestMethod -Uri "$base/api/analyst-workflow" -TimeoutSec 5 -ErrorAction Stop
     if ($null -eq $analystHealth.summary -or $null -eq $analystHealth.findings) { throw "Phase 10 analyst workflow API returned invalid data." }
     Write-Host "Verified Phase 10 Analyst Queue and Review API"
+    $mailHealth = Invoke-RestMethod -Uri "$base/api/notifications" -TimeoutSec 5 -ErrorAction Stop
+    if ($null -eq $mailHealth.items -or $mailHealth.mode -ne "local-notifications") { throw "Mail & Notifications API is unavailable." }
+    $artHealth = Invoke-WebRequest -Uri "$base/assets/soc-network.svg" -UseBasicParsing -TimeoutSec 5 -ErrorAction Stop
+    if ($artHealth.StatusCode -ne 200 -or $artHealth.Content -notmatch '<svg') { throw "Blue network artwork was not served correctly." }
+    Write-Host "Verified local Mail & Notifications API and blue-network artwork"
     Write-Host "Verified dashboard features: UTC dates, expandable notes, PDF reports, Phase 5 response controls"
     Write-Host "Saved case manager: $base/"
     Write-Host "New server PID: $($process.Id)"
