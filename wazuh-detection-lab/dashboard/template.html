@@ -1097,11 +1097,89 @@ $('#auditClear').onclick=()=>{for(const id of auditControls)$('#'+id).value=id==
 for(const id of ['auditCase','auditAssignee','auditAction','auditFrom','auditTo','auditSort'])$('#'+id).addEventListener('change',refreshAudit);
 $('#auditSearch').addEventListener('input',()=>{clearTimeout(auditTimer);auditTimer=setTimeout(refreshAudit,250)});
 
+// Mail & Notifications: local records only, no transport or outbound mail.
+let mailData=null,mailSelected=null,mailFilter='all',mailSearchText='';
+async function loadMailCentre(){
+ const itemsEl=$('#mailItems'),summary=$('#mailSummary');
+ if(!itemsEl||!summary)return;
+ try{
+  mailData=await incidentRequest('/api/notifications');
+  const stats=[
+   [mailData.total,'Local notifications'],[mailData.unread,'Unread'],[mailData.starred,'Starred'],
+   [mailData.linked_to_incidents,'Linked to incidents']
+  ];
+  summary.innerHTML=stats.map(([number,label])=>'<div class="mail-stat"><span class="metric">'+number+'</span><small>'+esc(label)+'</small></div>').join('');
+  const badge=$('#mailUnreadBadge');if(badge){badge.hidden=!mailData.unread;badge.textContent=mailData.unread>99?'99+':String(mailData.unread)}
+  $('#mailDisclaimer').textContent=mailData.disclaimer;
+  renderMailItems();renderMailReader();
+ }catch(e){itemsEl.textContent='Local notifications unavailable: '+e.message;summary.textContent='Unable to load local activity inbox';$('#mailReader').innerHTML='<p class="mail-empty">The inbox could not connect to the local notification API.</p>'}
+}
+function mailFilteredItems(){
+ if(!mailData)return[];
+ const q=mailSearchText.toLowerCase().trim();
+ return mailData.items.filter(x=>{
+   if(mailFilter==='unread'&&x.is_read)return false;
+   if(mailFilter==='starred'&&!x.is_starred)return false;
+   if(!['all','unread','starred'].includes(mailFilter)&&x.category!==mailFilter)return false;
+   if(q&&![x.subject,x.detail,x.actor,x.incident_id,x.category].join(' ').toLowerCase().includes(q))return false;
+   return true;
+ });
+}
+function renderMailItems(){
+ const list=mailFilteredItems(),root=$('#mailItems');
+ $('#mailCount').textContent='('+list.length+')';
+ root.innerHTML=list.length?list.map(x=>
+  '<button type="button" class="mail-item'+(x.is_read?'':' unread')+(mailSelected===x.id?' selected':'')+'" data-mail-id="'+esc(x.id)+'" aria-label="Read notification: '+esc(x.subject)+'"><span class="mail-symbol">'+(x.is_read?'✉':'●')+'</span>'
+  +'<span class="mail-item-body"><strong>'+esc(x.subject)+'</strong><small>'+esc(x.detail)+'</small><small>'+esc(x.category)+' · '+(x.is_starred?'★ Starred':'Local activity')+'</small></span>'
+  +'<span class="mail-item-time">'+esc(formatAuditTime(x.timestamp))+'</span></button>').join('')
+  :'<p class="mail-empty">No notifications match this filter.</p>';
+ root.querySelectorAll('[data-mail-id]').forEach(b=>b.onclick=async()=>{
+  mailSelected=b.dataset.mailId;const x=mailData.items.find(n=>n.id===mailSelected);
+  renderMailItems();renderMailReader();
+  if(x&&!x.is_read)await setMailState(x.id,{is_read:true});
+ });
+}
+function renderMailReader(){
+ const root=$('#mailReader');if(!root)return;
+ const x=mailData?.items.find(x=>x.id===mailSelected);
+ if(!x){root.innerHTML='<p class="mail-empty">Select a local notification to inspect its event details.</p>';return}
+ const linked=x.incident_id?'<span>Linked incident <b>'+esc(x.incident_id)+'</b></span>':'';
+ root.innerHTML='<div class="mail-reader-banner"><span class="mail-priority '+(x.priority==='High'?'high':x.priority==='Low'?'low':'')+'">'+esc(x.priority)+' priority</span><strong>'+esc(x.subject)+'</strong></div>'
+  +'<div class="mail-reader-meta"><span>Source<b>'+esc(x.source)+'</b></span><span>Recorded by<b>'+esc(x.actor)+'</b></span><span>Recorded at<b>'+esc(formatAuditTime(x.timestamp))+'</b></span>'+linked+'</div>'
+  +'<h3>Recorded activity details</h3><div class="mail-reader-detail">'+esc(x.detail)+'</div>'
+  +'<div class="mail-reader-actions"><button type="button" id="mailMarkRead">'+(x.is_read?'Mark unread':'Mark read')+'</button><button type="button" id="mailStar">'+(x.is_starred?'★ Remove star':'☆ Star notification')+'</button>'
+  +(x.incident_id?'<button type="button" class="primary" id="mailOpenIncident">Open linked incident</button>':'')+'</div>'
+  +'<p class="view-note">This is a record of local SOC activity, not a delivered email or automated response.</p>';
+ $('#mailMarkRead').onclick=()=>setMailState(x.id,{is_read:!x.is_read});
+ $('#mailStar').onclick=()=>setMailState(x.id,{is_starred:!x.is_starred});
+ if(x.incident_id)$('#mailOpenIncident').onclick=()=>{
+  const casePicker=$('#persistentCaseSelect');
+  // The normal incident picker and case panel already know how to load saved cases.
+  const caseSection=$('#persistent-cases');
+  if(caseSection){caseSection.scrollIntoView({behavior:'smooth',block:'start'});document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n.dataset.view==='cases'))}
+  const id=x.incident_id;
+  if(casePicker){casePicker.value=id;casePicker.dispatchEvent(new Event('change'))}
+  else{const select=document.querySelector('#persistentCasePicker');if(select){select.value=id;select.dispatchEvent(new Event('change'))}}
+ };
+}
+async function setMailState(id,update){
+ try{
+  await incidentRequest('/api/notifications/state/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(update)});
+  await loadMailCentre();
+ }catch(e){const root=$('#mailReader');if(root)root.insertAdjacentHTML('beforeend','<p role="alert" class="incident-message error">Unable to save notification preference: '+esc(e.message)+'</p>')}
+}
+$('#mailRefresh').onclick=loadMailCentre;
+$('#mailSearch').oninput=e=>{mailSearchText=e.target.value;renderMailItems()};
+document.querySelectorAll('[data-mail-filter]').forEach(b=>b.onclick=()=>{
+ mailFilter=b.dataset.mailFilter;
+ document.querySelectorAll('[data-mail-filter]').forEach(button=>button.classList.toggle('selected',button===b));
+ renderMailItems();
+});
 function pick(id,eventId){sel=id;remember('case',sel);selectedEventId=eventId||null;render();if(eventId)document.querySelector('#evidence-section').scrollIntoView({behavior:'smooth',block:'start'})}
 function render(){seg();kpis();lanes();detail();loadTriage();feed();frameworks();renderEvidence();loadPersistentCase()}
 $('#caseSearch').addEventListener('input',e=>{caseQuery=e.target.value;lanes()});$('#globalSearch').addEventListener('input',e=>{caseQuery=e.target.value;$('#caseSearch').value=caseQuery;lanes()});$('#caseFilter').addEventListener('change',e=>{caseFilter=e.target.value;lanes()});$('#sevFilter').addEventListener('change',e=>{severityFilter=e.target.value;lanes()});document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#globalSearch').focus()}});
-const scrollToTarget={overview:'#kpis',detections:'#detect-view',incidents:'#evidence-section',cases:'#persistent-cases',history:'#audit-centre',rules:'#frameworks-section',reports:'#incident-section',settings:'footer'};document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n===b));(document.querySelector(scrollToTarget[b.dataset.view])||document.querySelector('#persistent-cases')).scrollIntoView({behavior:'smooth',block:'start'})}));
-if(D&&D.versions){render();story();initAudit()}else document.querySelector('.content').insertAdjacentHTML('afterbegin','<p class="gap">No simulation data embedded. Run python tools/lab.py to generate dashboard/index.html.</p>');
+const scrollToTarget={overview:'#kpis',detections:'#detect-view',incidents:'#evidence-section',cases:'#persistent-cases',history:'#audit-centre',rules:'#frameworks-section',reports:'#incident-section',mail:'#mail-centre',settings:'footer'};document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n===b));(document.querySelector(scrollToTarget[b.dataset.view])||document.querySelector('#persistent-cases')).scrollIntoView({behavior:'smooth',block:'start'})}));
+if(D&&D.versions){render();story();initAudit();loadMailCentre()}else document.querySelector('.content').insertAdjacentHTML('afterbegin','<p class="gap">No simulation data embedded. Run python tools/lab.py to generate dashboard/index.html.</p>');
 </script>
 </body>
 </html>
