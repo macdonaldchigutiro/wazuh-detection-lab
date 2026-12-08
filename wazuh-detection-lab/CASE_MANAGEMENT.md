@@ -416,3 +416,28 @@ Phase 10B improves the existing offline analyst workflow **without modifying exi
 5. Restart the server and ensure saved verdicts and decisions are still shown accurately.
 
 Automated tests (Windows + Linux CI): `python -X utf8 -m unittest discover -s tests -v`, covering reviewed verdict persistence, false-positive escalation rejection, new incident creation, imported-alert linkage and rule-change audit.
+
+## Blue-network design and Local Mail & Notifications
+
+The SOC Lab dashboard now uses an original **deep navy / cyan blue-network** visual style, including abstract glowing network nodes and curved line artwork. The existing Wazuh SOC Lab identity, incident response workflow, MITRE mapping, cases and SQLite data are retained. The background is an original SVG in `dashboard/soc-network.svg`, served locally by `GET /assets/soc-network.svg`; no third-party image is fetched.
+
+### Open the notification inbox
+
+Launch with `powershell -NoProfile -ExecutionPolicy Bypass -File ".\start-soc.ps1"`, then open `http://127.0.0.1:8765/dashboard` and choose **Mail & Notifications** on the left navigation, or open `http://127.0.0.1:8765/dashboard#mail-centre`.
+
+The page has real searchable and filterable local records sourced from:
+- Saved incident activity (notes, escalations, status changes, evidence actions)
+- Saved analyst review audit entries
+- Saved detection-rule tuning history
+
+The inbox displays Local notifications, Unread, Starred and Linked to incidents counters; All / Unread / Starred / Escalations / Reviews filters; subject, actor, timestamp and full recorded details. Select a record to mark it read and inspect its details. Read/unread and star/unstar preferences are stored in SQLite and persist after restart. Incident-linked records can open a **verified saved-incident summary** and existing printable report.
+
+**This is not a functioning external email service.** There is no SMTP server, send/queue delivery feature, external recipient list, scheduled email, or actual outgoing email. The screenshot-based reference included mail delivery counts and controls; these have deliberately not been imitated with fake data. Real mail delivery, authenticated analyst accounts and delivery failure/retry metrics require a separate, reviewed integration before deployment.
+
+### Local endpoints
+
+- `GET /api/notifications`: the most recent 200 local events with read/star state and local-only delivery status
+- `PATCH /api/notifications/state/activity-13`: `{"is_read":true,"is_starred":true}` (valid IDs must refer to an existing local inbox record)
+- `GET /assets/soc-network.svg`: original visual artwork
+
+Regression tests cover real notification generation from SQLite incident, review and rule history, invalid updates and persistent read/star state. The Windows launcher verifies the mail API, dashboard markers and artwork. Keep the unauthenticated server bound to `127.0.0.1` only.
