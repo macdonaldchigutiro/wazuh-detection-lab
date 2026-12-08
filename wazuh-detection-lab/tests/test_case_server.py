@@ -69,6 +69,59 @@ class CaseServerTest(unittest.TestCase):
         with self.assertRaises(sqlite3.ProgrammingError):
             db.execute("SELECT 1")
 
+    def test_blue_network_notification_inbox_and_saved_state(self):
+        # Inbox is derived from real local actions, never fake delivered mail.
+        empty = self.request("/api/notifications")
+        self.assertEqual(empty["mode"], "local-notifications")
+        self.assertEqual(empty["total"], 0)
+        self.assertIn("not email", empty["disclaimer"])
+        self.request("/api/cases/INC-0C03/notes", "POST",
+                     {"note": "Offline analyst note for local inbox testing."})
+        inbox = self.request("/api/notifications")
+        self.assertEqual(inbox["total"], 1)
+        self.assertEqual(inbox["unread"], 1)
+        note = inbox["items"][0]
+        self.assertEqual(note["incident_id"], "INC-0C03")
+        self.assertEqual(note["delivery_status"], "local-only")
+        self.assertEqual(note["source"], "Incident activity")
+        identifier = note["id"]
+        state = self.request("/api/notifications/state/" + identifier, "PATCH",
+                             {"is_read": True, "is_starred": True})["state"]
+        self.assertTrue(state["is_read"])
+        self.assertTrue(state["is_starred"])
+        self.assertEqual(self.request("/api/notifications")["unread"], 0)
+        self.assertEqual(self.request("/api/notifications")["starred"], 1)
+        mod.init_database()
+        persisted = self.request("/api/notifications")
+        self.assertEqual(persisted["items"][0]["id"], identifier)
+        self.assertTrue(persisted["items"][0]["is_starred"])
+        self.assertTrue(persisted["items"][0]["is_read"])
+        with self.assertRaises(HTTPError) as malformed:
+            self.request("/api/notifications/state/" + identifier, "PATCH",
+                         {"is_starred": "true"})
+        self.assertEqual(malformed.exception.code, 400)
+        with self.assertRaises(HTTPError) as unknown:
+            self.request("/api/notifications/state/activity-9999999", "PATCH",
+                         {"is_read": True})
+        self.assertEqual(unknown.exception.code, 404)
+        self.assertEqual(self.request("/api/notifications")["total"], 1)
+
+    def test_notifications_from_reviews_and_rule_tuning(self):
+        sample = self.request("/api/alerts/sample")["content"]
+        self.request("/api/alerts/import", "POST", {"content": sample, "origin": "sample"})
+        finding = self.request("/api/analyst-workflow")["findings"][0]
+        self.request("/api/analyst-workflow/"+finding["finding_key"]+"/review", "POST", {
+            "verdict": "Inconclusive", "reason": "Needs further simulated verification.",
+            "analyst": "Lab Analyst"})
+        self.request("/api/detection-engineering/rules/DE-001", "PATCH",
+                     {"minimum_events": 2})
+        inbox = self.request("/api/notifications")
+        categories = {item["category"] for item in inbox["items"]}
+        self.assertIn("Analyst review", categories)
+        self.assertIn("Detection rule", categories)
+        self.assertTrue(all(item["delivery_status"] == "local-only"
+                            for item in inbox["items"]))
+
     def test_seed_and_persistence(self):
         listing = self.request("/api/cases")
         self.assertEqual(len(listing["cases"]), 1)
