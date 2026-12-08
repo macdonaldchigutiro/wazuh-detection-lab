@@ -411,6 +411,72 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
 .analyst-escalation-blocked{border:1px solid #e6c9a2;background:#fff8e9;border-radius:8px;padding:10px 12px;color:#795414;font-size:12px}
 .analyst-new-case-tip{border:1px solid #bfd8ea;background:#eaf4fc;border-radius:8px;padding:10px 12px;color:#214c71;font-size:12px}
 .analyst-form [hidden],.analyst-new-case-tip[hidden]{display:none!important}
+
+/* Blue-network visual identity: original abstract artwork; existing Wazuh SOC Lab brand retained */
+:root{--soc-navy:#071c35;--soc-cyan:#08b9e9;--soc-azure:#1291cf;--soc-light:#eaf7fe;--soc-line:#c6e4f3}
+body{background:#eef5fb;color:#102947}
+.sidebar{width:215px;background:linear-gradient(174deg,#06162e,#0b2c51 67%,#06182f);overflow-y:auto;box-shadow:3px 0 18px #06152a22}
+.sidebar::before{content:"";position:absolute;z-index:0;top:0;left:0;right:0;height:160px;background:url('/assets/soc-network.svg') center / cover no-repeat;opacity:.47;pointer-events:none}
+.sidebar>*{position:relative;z-index:1}
+.brand-mark{color:#6fe6ff}.brand small{color:#a8eaff}
+.nav button{font-weight:650;border:1px solid transparent}
+.nav button:hover,.nav button.active{background:linear-gradient(90deg,#049cce,#0373b2);border-color:#38bbec;color:#fff}
+.mail-nav-count{margin-left:auto;border-radius:999px;background:#26d0fa;color:#062442;padding:2px 7px;font-size:10px;font-weight:800}
+.side-bottom{background:#0b335a;border-color:#2f6488}
+.topbar{background:#fff;border-bottom:1px solid var(--soc-line)}
+.pagehead{min-height:170px;padding:27px clamp(18px,2.2vw,38px);border-radius:18px;background:#062743 url('/assets/soc-network.svg') center / cover no-repeat;color:#fff;box-shadow:0 14px 32px #063d6a24}
+.pagehead h1{color:#fff}.pagehead p{color:#c7f2ff}.pagehead .badge{border-color:#56d5f6;background:#0b517a;color:#e3fbff}
+.pagehead .title-icon{color:#4ad6fc}.seg{background:#083052;border-color:#29658f}.seg button{color:#e2f4ff}.seg button[aria-pressed=true]{background:#06a6d9}
+.kpi{border-color:#d2e4f1}.kpi-icon{background:#e0f7ff;color:#007ba5}.kpi.good strong{color:#096d93}
+.card{border-color:#d2e4f1;box-shadow:0 6px 20px #0c315010}
+.case-quick-links button[data-case-jump="analystRuleHistory"],.analyst-finding button,.analyst-filter button,.detection-fields button{background:#087faf}
+.soc-mail-page{scroll-margin-top:18px;margin:30px 0 12px;border-radius:19px;overflow:hidden;box-shadow:0 12px 34px #0d34501b;background:#f2f8fc;border:1px solid #b8d9ec}
+.soc-mail-hero{position:relative;min-height:184px;padding:24px 27px;background:#092c4f url('/assets/soc-network.svg') center / cover no-repeat;color:white}
+.soc-mail-hero::before{content:"";position:absolute;top:24px;left:16px;width:5px;height:56px;border-radius:6px;background:#13d5fa}
+.soc-mail-hero>*{position:relative}
+.mail-eyebrow{font-size:10px;letter-spacing:2.1px;color:#87edff!important;font-weight:800;margin:0 0 8px}
+.soc-mail-hero h2{font-size:clamp(25px,3vw,34px);margin:0;font-weight:800;letter-spacing:-.7px}
+.soc-mail-hero>p:not(.mail-eyebrow){color:#d7f5ff;font-size:13px;max-width:650px}
+.mail-hero-note{display:inline-flex;margin-top:3px;padding:6px 10px;border:1px solid #89d8f266;background:#073050a1;border-radius:999px;color:#b9efff;font-size:11px}
+.mail-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;padding:18px}
+.mail-stat{background:#fff;border:1px solid #d5e8f2;border-radius:13px;padding:16px;box-shadow:0 4px 12px #073a5a0c}
+.mail-stat .metric{display:block;font-size:26px;font-weight:800;color:#103d60;line-height:1.2}
+.mail-stat small{display:block;color:#68839b;font-size:11px;margin-top:6px}
+.mail-workspace{padding:0 18px 18px;display:grid;grid-template-columns:minmax(260px,.95fr) minmax(350px,1.15fr);gap:14px;align-items:stretch}
+.mail-browser,.mail-reader{background:#fff;border:1px solid #cfe4f2;border-radius:15px;min-width:0;overflow:hidden}
+.mail-browser-head{display:flex;align-items:center;justify-content:space-between;padding:17px 18px 10px}
+.mail-browser h3{font-size:16px;margin:0;color:#173e61}
+.mail-icon-button,.mail-reader button{border:1px solid #b9d6e8;border-radius:9px;background:#fff;color:#124a6d;padding:9px 12px;font-size:12px;font-weight:700}
+.mail-icon-button:hover,.mail-reader button:hover{background:#e7f6fc}
+.mail-search{display:flex;align-items:center;gap:10px;margin:2px 14px 10px;padding:10px 12px;border:1px solid #bddbed;border-radius:9px;background:#f7fbff;color:#1b8fb9}
+.mail-search input{border:0;outline:0;background:transparent;flex:1;width:100%;font-size:12px;color:#163858}
+.mail-filters{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 13px}
+.mail-filters button{border:1px solid #c6dce9;background:#fff;border-radius:20px;color:#31546b;padding:7px 10px;font-size:11px;font-weight:700}
+.mail-filters button.selected{background:#0c9fd0;color:white;border-color:#059bc8}
+.mail-items{max-height:540px;overflow:auto;border-top:1px solid #e1ebf3}
+.mail-item{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:start;width:100%;text-align:left;padding:14px 13px;border:0;border-bottom:1px solid #e4eef5;background:#fff;color:#173858}
+.mail-item:hover,.mail-item.selected{background:#e8f8ff}
+.mail-item.unread{background:#f1faff}.mail-item.unread.selected{background:#def3ff}
+.mail-item:focus-visible{outline:2px solid #05aae0;outline-offset:-2px}
+.mail-symbol{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;color:#047fb2;background:#e3f6fe;font-size:13px}
+.mail-item-body{min-width:0}.mail-item-body strong{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mail-item-body small{display:block;font-size:11px;color:#6a869a;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mail-item-time{font-size:10px;color:#64839c;white-space:nowrap}
+.mail-priority{display:inline-block;border-radius:6px;padding:2px 7px;font-size:10px;font-weight:700;background:#e3f4ff;color:#11587b}
+.mail-priority.high{background:#fff0ee;color:#a5283b}
+.mail-priority.low{background:#e9f4fc;color:#4d7790}
+.mail-reader{padding:22px;min-height:420px}
+.mail-reader-banner{padding:20px;border-radius:12px;background:#073354 url('/assets/soc-network.svg') center/cover no-repeat;color:white;margin-bottom:18px}
+.mail-reader-banner strong{font-size:16px;line-height:1.4;display:block;max-width:600px}
+.mail-reader-meta{display:flex;flex-wrap:wrap;gap:10px 25px;margin:14px 0;border-bottom:1px solid #e2ecf3;padding-bottom:18px;font-size:11px;color:#688399}
+.mail-reader-meta b{display:block;color:#193e5e;margin-top:4px;font-size:12px}
+.mail-reader-detail{padding:14px;border-radius:9px;background:#f4f9fd;color:#254964;border:1px solid #dceaf4;font-size:12px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.mail-reader-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:18px}
+.mail-reader-actions button.primary{background:#009fce;border-color:#009fce;color:white}
+.mail-empty{padding:30px 12px;text-align:center;color:#7691a3;font-size:13px}
+.mail-disclaimer{margin:0 18px 18px;color:#5f7d94;font-size:11px}
+@media(max-width:1000px){.mail-workspace{grid-template-columns:1fr}.mail-items{max-height:320px}.mail-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.mail-summary{grid-template-columns:1fr 1fr}.mail-stat{padding:12px}.mail-workspace{padding:0 9px 10px}.soc-mail-hero{padding:20px}.sidebar{width:196px}}
 </style>
 </head>
 <body>
@@ -425,6 +491,7 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
   <button data-view="history" title="Activity History — saved case actions and investigation notes"><i>◷</i><span>Activity History</span></button>
   <button data-view="rules"><i>▱</i><span>Rules</span></button>
   <button data-view="reports"><i>▥</i><span>Reports</span></button>
+  <button data-view="mail" title="Local SOC activity inbox; not email delivery"><i>✉</i><span>Mail &amp; Notifications</span><span class="mail-nav-count" id="mailUnreadBadge" hidden></span></button>
   <button data-view="settings"><i>⚙</i><span>About lab</span></button>
  </nav>
  <div class="side-bottom"><span style="font-size:24px">⚗</span><div><b>Detection Lab</b><small>Portfolio Project</small></div></div>
@@ -463,6 +530,20 @@ h1,h2,h3,.dh h2{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-
  </section>
  <section class="card" id="frameworks-section"><h2>Frameworks and detection method</h2><p class="sub">How the simulation maps to security frameworks and Wazuh configuration.</p><div class="steps" id="steps"></div><div class="tech" id="att"></div></section>
  <section class="card" id="incident-section"><h2>Incident report: brute force against j.okafor</h2><p class="sub">Case C03; synthetic events. Full narrative in docs/incident-report.md.</p><ul class="story" id="story"></ul></section>
+ <section class="soc-mail-page" id="mail-centre" aria-labelledby="mail-title">
+   <header class="soc-mail-hero"><p class="mail-eyebrow">SOC LAB · LOCAL ACTIVITY CENTRE</p><h2 id="mail-title">Mail &amp; Notifications</h2><p>Incident updates, reviewed findings and rule changes — in one place.</p><span class="mail-hero-note">Local inbox only · no email service connected</span></header>
+   <div class="mail-summary" id="mailSummary"><div class="mail-stat">Loading local notifications…</div></div>
+   <div class="mail-workspace">
+    <div class="mail-browser">
+     <div class="mail-browser-head"><h3>Notification inbox <span id="mailCount"></span></h3><button class="mail-icon-button" id="mailRefresh" type="button" title="Refresh local notifications">↻ Refresh</button></div>
+     <div class="mail-search"><span aria-hidden="true">⌕</span><input id="mailSearch" placeholder="Search events, analysts, case IDs…" aria-label="Search local notifications"></div>
+     <div class="mail-filters" role="group" aria-label="Filter notifications"><button data-mail-filter="all" class="selected" type="button">All</button><button data-mail-filter="unread" type="button">Unread</button><button data-mail-filter="starred" type="button">Starred</button><button data-mail-filter="Escalation" type="button">Escalations</button><button data-mail-filter="Analyst review" type="button">Reviews</button></div>
+     <div class="mail-items" id="mailItems" aria-live="polite">Loading notifications…</div>
+    </div>
+    <div class="mail-reader" id="mailReader" aria-live="polite"><p class="mail-empty">Select a local notification to see the activity details.</p></div>
+   </div>
+   <p class="mail-disclaimer" id="mailDisclaimer">Activity records are generated from this local SOC simulation. No emails are sent or queued.</p>
+  </section>
  <footer>Simulation only: alerts are produced by a Python rule emulator, not a live Wazuh manager. All users, IP addresses and events are synthetic. Validate rules with wazuh-logtest before real deployment.</footer>
  </main>
 </div></div>
