@@ -280,6 +280,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
             return self.wfile.write(payload)
+        if route == "/assets/soc-network.svg":
+            artwork = ROOT / "dashboard" / "soc-network.svg"
+            if not artwork.is_file():
+                return self.send_json({"error": "Artwork not found"}, 404)
+            payload = artwork.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/svg+xml")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            return self.wfile.write(payload)
         if route == "/dashboard":
             if not SOC_HTML.exists():
                 return self.send_json({"error": "Run python -X utf8 tools/lab.py first"}, 404)
