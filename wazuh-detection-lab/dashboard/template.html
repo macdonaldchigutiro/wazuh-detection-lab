@@ -478,6 +478,9 @@ body{background:#eef5fb;color:#102947}
 @media(max-width:1000px){.mail-workspace{grid-template-columns:1fr}.mail-items{max-height:320px}.mail-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.mail-summary{grid-template-columns:1fr 1fr}.mail-stat{padding:12px}.mail-workspace{padding:0 9px 10px}.soc-mail-hero{padding:20px}.sidebar{width:196px}}
 .mail-case-preview{margin-top:15px;padding:16px;border-radius:12px;border:1px solid #bed8e7;background:#ecf8ff;font-size:12px;color:#234764}.mail-case-preview h4{margin:0 0 10px;font-size:15px}.mail-case-preview a{color:#007aa8;font-weight:750}
+body.soc-mail-mode .content>*:not(#mail-centre){display:none!important}
+body.soc-mail-mode .soc-mail-page{margin:0;min-height:calc(100vh - 142px)}
+body.soc-mail-mode .content{max-width:1850px}
 </style>
 </head>
 <body>
@@ -1177,7 +1180,17 @@ document.querySelectorAll('[data-mail-filter]').forEach(b=>b.onclick=()=>{
 function pick(id,eventId){sel=id;remember('case',sel);selectedEventId=eventId||null;render();if(eventId)document.querySelector('#evidence-section').scrollIntoView({behavior:'smooth',block:'start'})}
 function render(){seg();kpis();lanes();detail();loadTriage();feed();frameworks();renderEvidence();loadPersistentCase()}
 $('#caseSearch').addEventListener('input',e=>{caseQuery=e.target.value;lanes()});$('#globalSearch').addEventListener('input',e=>{caseQuery=e.target.value;$('#caseSearch').value=caseQuery;lanes()});$('#caseFilter').addEventListener('change',e=>{caseFilter=e.target.value;lanes()});$('#sevFilter').addEventListener('change',e=>{severityFilter=e.target.value;lanes()});document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#globalSearch').focus()}});
-const scrollToTarget={overview:'#kpis',detections:'#detect-view',incidents:'#evidence-section',cases:'#persistent-cases',history:'#audit-centre',rules:'#frameworks-section',reports:'#incident-section',mail:'#mail-centre',settings:'footer'};document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n===b));(document.querySelector(scrollToTarget[b.dataset.view])||document.querySelector('#persistent-cases')).scrollIntoView({behavior:'smooth',block:'start'})}));
+const scrollToTarget={overview:'#kpis',detections:'#detect-view',incidents:'#evidence-section',cases:'#persistent-cases',history:'#audit-centre',rules:'#frameworks-section',reports:'#incident-section',mail:'#mail-centre',settings:'footer'};
+function navigateSocView(view){
+ const mailMode=view==='mail';
+ document.body.classList.toggle('soc-mail-mode',mailMode);
+ document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n.dataset.view===view));
+ if(mailMode){loadMailCentre();window.scrollTo({top:0,behavior:'instant'});return}
+ const target=document.querySelector(scrollToTarget[view])||$('#persistent-cases');
+ if(target)target.scrollIntoView({behavior:'smooth',block:'start'});
+}
+document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>navigateSocView(b.dataset.view)));
+if(location.hash==='#mail-centre')navigateSocView('mail');
 if(D&&D.versions){render();story();initAudit();loadMailCentre()}else document.querySelector('.content').insertAdjacentHTML('afterbegin','<p class="gap">No simulation data embedded. Run python tools/lab.py to generate dashboard/index.html.</p>');
 </script>
 </body>
