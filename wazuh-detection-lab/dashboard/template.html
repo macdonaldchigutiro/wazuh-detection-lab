@@ -477,6 +477,7 @@ body{background:#eef5fb;color:#102947}
 .mail-disclaimer{margin:0 18px 18px;color:#5f7d94;font-size:11px}
 @media(max-width:1000px){.mail-workspace{grid-template-columns:1fr}.mail-items{max-height:320px}.mail-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.mail-summary{grid-template-columns:1fr 1fr}.mail-stat{padding:12px}.mail-workspace{padding:0 9px 10px}.soc-mail-hero{padding:20px}.sidebar{width:196px}}
+.mail-case-preview{margin-top:15px;padding:16px;border-radius:12px;border:1px solid #bed8e7;background:#ecf8ff;font-size:12px;color:#234764}.mail-case-preview h4{margin:0 0 10px;font-size:15px}.mail-case-preview a{color:#007aa8;font-weight:750}
 </style>
 </head>
 <body>
@@ -1148,18 +1149,16 @@ function renderMailReader(){
   +'<div class="mail-reader-meta"><span>Source<b>'+esc(x.source)+'</b></span><span>Recorded by<b>'+esc(x.actor)+'</b></span><span>Recorded at<b>'+esc(formatAuditTime(x.timestamp))+'</b></span>'+linked+'</div>'
   +'<h3>Recorded activity details</h3><div class="mail-reader-detail">'+esc(x.detail)+'</div>'
   +'<div class="mail-reader-actions"><button type="button" id="mailMarkRead">'+(x.is_read?'Mark unread':'Mark read')+'</button><button type="button" id="mailStar">'+(x.is_starred?'★ Remove star':'☆ Star notification')+'</button>'
-  +(x.incident_id?'<button type="button" class="primary" id="mailOpenIncident">Open linked incident</button>':'')+'</div>'
-  +'<p class="view-note">This is a record of local SOC activity, not a delivered email or automated response.</p>';
+  +(x.incident_id?'<button type="button" class="primary" id="mailOpenIncident">View linked incident details</button>':'')+'</div>'
+  +'<div id="mailIncidentDetail"></div><p class="view-note">This is a record of local SOC activity, not a delivered email or automated response.</p>';
  $('#mailMarkRead').onclick=()=>setMailState(x.id,{is_read:!x.is_read});
  $('#mailStar').onclick=()=>setMailState(x.id,{is_starred:!x.is_starred});
- if(x.incident_id)$('#mailOpenIncident').onclick=()=>{
-  const casePicker=$('#persistentCaseSelect');
-  // The normal incident picker and case panel already know how to load saved cases.
-  const caseSection=$('#persistent-cases');
-  if(caseSection){caseSection.scrollIntoView({behavior:'smooth',block:'start'});document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n.dataset.view==='cases'))}
-  const id=x.incident_id;
-  if(casePicker){casePicker.value=id;casePicker.dispatchEvent(new Event('change'))}
-  else{const select=document.querySelector('#persistentCasePicker');if(select){select.value=id;select.dispatchEvent(new Event('change'))}}
+ if(x.incident_id)$('#mailOpenIncident').onclick=async()=>{
+  const dest=$('#mailIncidentDetail');dest.innerHTML='<p class="view-note">Loading saved incident…</p>';
+  try{
+   const c=await incidentRequest('/api/cases/'+encodeURIComponent(x.incident_id));
+   dest.innerHTML='<div class="mail-case-preview"><h4>'+esc(c.id)+' — '+esc(c.title)+'</h4><p>Current status: <strong>'+esc(c.status)+'</strong> · Priority: <strong>'+esc(c.priority)+'</strong></p><p>Assigned analyst: '+esc(c.assignee||'Unassigned')+'</p><p>'+esc(c.summary)+'</p><a target="_blank" rel="noopener" href="/reports/'+encodeURIComponent(c.id)+'">Open printable incident report ↗</a></div>';
+  }catch(e){dest.textContent='Unable to load incident: '+e.message}
  };
 }
 async function setMailState(id,update){
