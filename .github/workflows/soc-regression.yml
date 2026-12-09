@@ -26,6 +26,9 @@ jobs:
       - name: Generate simulation data
         run: python -X utf8 tools/lab.py
         working-directory: wazuh-detection-lab
+      - name: Enforce synthetic v2 detection benchmark (8/8)
+        run: python -X utf8 -c "import json; m=json.load(open('data/results.json',encoding='utf-8'))['versions']['v2']['metrics']; print('v2 synthetic benchmark:',m); assert m['passed']==8 and m['total']==8 and m['detected']==5 and m['malicious']==5 and m['false_positives']==0, 'Synthetic v2 benchmark regression'"
+        working-directory: wazuh-detection-lab
       - name: Run case server and evidence regression tests
         run: python -X utf8 -m unittest discover -s tests -v
         working-directory: wazuh-detection-lab
