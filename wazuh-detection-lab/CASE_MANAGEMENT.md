@@ -441,3 +441,9 @@ The inbox displays Local notifications, Unread, Starred and Linked to incidents 
 - `GET /assets/soc-network.svg`: original visual artwork
 
 Regression tests cover real notification generation from SQLite incident, review and rule history, invalid updates and persistent read/star state. The Windows launcher verifies the mail API, dashboard markers and artwork. Keep the unauthenticated server bound to `127.0.0.1` only.
+
+### Inbox presentation refinement
+
+The local notification screen now includes a short **Inbox at a glance** row that reports unread/starred/incident-linked totals and the latest real activity. Notification rows include an icon corresponding to their local category and a clearly labelled High attention, Medium attention or Informational badge. These labels are heuristics derived from local event categories, not validated live threat severity.
+
+Saved rule-change JSON is **only transformed for display**: the backend keeps its original structured audit record. The inbox now renders human-readable differences like **Minimum authentication events: 2 → 3**, both in the inbox preview and the detailed notification reader. Other event details remain escaped plain text. This interface-only change does not modify any audit entries, incident statuses, or stored notification preferences.
