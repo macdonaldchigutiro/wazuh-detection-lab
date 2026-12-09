@@ -461,3 +461,22 @@ The cards and charts are **derived from stored lab data, not mock figures**:
 A readable warning notes that these are offline synthetic measurements, not production Wazuh events. **Explore detections**, **Manage incidents**, **Open analyst queue**, and **View full activity history** actions navigate to the existing working pages; the incident backend, case lifecycle, evidence and saved data remain unchanged.
 
 The overview intentionally does not claim live Wazuh manager connection, active response automation, real-world accuracy or email delivery. If an offline API is unavailable, its affected panel displays a specific error while synthetic test metrics remain available.
+
+## Polished SOC workspaces — complete interface pass
+
+The Overview, Detections, Incidents, Case Management, Activity History, Rules, Reports and About Lab tabs now share the same high-contrast deep-navy/cyan artwork, accessible typography and focused navigation. Previous long-page functionality is retained in its original DOM and scripts; selecting a sidebar tab shows the relevant section instead of requiring repeated scrolling.
+
+- **Overview:** genuine saved local incident/review/activity data, plus a two-state **Live Wazuh / Detection Lab** display. Live Wazuh shows disconnected status and em dashes for missing live measurements. Detection Lab shows the existing synthetic-labelled test results. Changing modes does **not** activate a connection.
+- **Detections:** existing ruleset selector, synthetic test-case lanes, results, event and alert selectors, now in a focused workspace.
+- **Incidents:** existing synthetic event evidence inspector, clearly marked as a simulated event source.
+- **Case Management:** existing saved cases, incident lifecycle fields, evidence, incident audit, analyst review, import and detection-engineering tools.
+- **Activity History:** existing database activity filter/search and CSV export; refreshes when the tab is opened.
+- **Rules:** framework and detection guidance; the editable Phase 9/10 rule controls remain under Case Management.
+- **Reports:** a new saved-incident report gallery retrieved from `GET /api/cases`, linking to the already-supported browser-printable `/reports/<incident-id>` endpoint. The existing synthetic C03 incident narrative remains available.
+- **About Lab:** a dedicated status/readiness page listing what works offline and what requires Wazuh manager integration.
+
+These are presentation and navigation changes plus read-only report links; existing SQLite incident, alert, evidence, audit and notification data are left intact. The UI does not claim production-grade manager connectivity, production detector accuracy or external mail delivery.
+
+### Visual acceptance checks
+
+Run `git pull --ff-only origin main` from the outer repository root, restart with `powershell -NoProfile -ExecutionPolicy Bypass -File ".\start-soc.ps1"`, and hard-refresh `http://127.0.0.1:8765/dashboard`. Click each sidebar section and confirm its heading and appropriate existing functional panel are visible. Check `Live Wazuh` shows **Not connected** and unavailable data as dashes. Switch back to `Detection Lab`; confirm synthetic v2 test results appear. In **Reports**, open one saved incident to verify printable HTML still works. Check Case Management still saves records and the Mail screen still restores saved notifications.
