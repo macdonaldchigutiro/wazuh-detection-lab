@@ -519,6 +519,34 @@ body.soc-mail-mode .content{max-width:1850px}
 .sidebar .side-bottom{background:#0a2f50}
 @media (min-width:1250px){.mail-workspace{grid-template-columns:minmax(330px,.9fr) minmax(0,1.1fr)}}
 @media (max-width:800px){.soc-mail-hero{padding:23px 26px}.soc-mail-hero h2{font-size:28px!important}.mail-summary{gap:9px;padding:12px}.mail-stat{padding:12px}.mail-stat .metric{font-size:24px}.mail-workspace{padding:0 12px 12px}.mail-reader{padding:17px}}
+
+/* Notification clarity: categorical symbols, attention labels, readable rule diffs, glanceable summary */
+.mail-stat{position:relative}
+.mail-stat-symbol{position:absolute;right:14px;top:15px;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;color:#08769f;background:#e7f6ff;font-size:18px;font-weight:800}
+.mail-quick-overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,.9fr);gap:16px;align-items:center;background:#fff;border:1px solid #bdddeb;border-left:4px solid #12a1d0;border-radius:12px;margin:0 18px 18px;padding:14px 18px;color:#173d5b}
+.mail-quick-overview strong{font-size:15px;font-weight:800}
+.mail-quick-overview p{font-size:13px;line-height:1.5;color:#425f78;margin:5px 0 0}
+.mail-overview-latest{border-left:1px solid #dae9f3;padding-left:16px;min-width:0}
+.mail-overview-latest span{display:block;font-size:11px;font-weight:700;color:#60788e;margin-bottom:5px}
+.mail-overview-latest b{display:block;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.mail-symbol{font-weight:900;background:#eaf5fc;color:#126b92}
+.mail-symbol-escalation{color:#b03b34;background:#fff0ed}
+.mail-symbol-analyst-review{color:#176f57;background:#e8f6f0}
+.mail-symbol-detection-rule{color:#2f61a0;background:#e8f0fc}
+.mail-symbol-evidence{color:#8b620b;background:#fff3da}
+.mail-item-footer{display:flex;align-items:center;flex-wrap:wrap;gap:7px 9px;margin-top:9px}
+.mail-event-kind{color:#466783;font-size:12px}
+.mail-item-footer .mail-priority{font-size:11px;padding:4px 8px}
+.mail-priority{background:#edf3fa;color:#385b7c}
+.mail-priority.high{background:#ffebeb;color:#9d2e38;border:1px solid #f1c6ca}
+.mail-priority.low{background:#e9f2fa;color:#3e6585;border:1px solid #d0e0ec}
+.mail-rule-changes{display:grid;gap:0;border:1px solid #d6e5f0;border-radius:10px;overflow:hidden;background:#f7fbfe}
+.mail-rule-change{padding:16px;display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid #d6e5f0;font-size:14px;color:#244763;font-weight:600}
+.mail-rule-change:last-child{border-bottom:0}
+.mail-rule-values{display:flex;gap:12px;align-items:center;white-space:nowrap}
+.mail-rule-values del{color:#73889a}
+.mail-rule-values strong{background:#dcf1fc;color:#09658c;border:1px solid #afdef3;padding:5px 12px;border-radius:7px}
+@media(max-width:750px){.mail-quick-overview{grid-template-columns:1fr}.mail-overview-latest{border-left:0;border-top:1px solid #dae9f3;padding-left:0;padding-top:12px}.mail-rule-change{align-items:flex-start;flex-direction:column}}
 </style>
 </head>
 <body>
@@ -575,6 +603,7 @@ body.soc-mail-mode .content{max-width:1850px}
  <section class="soc-mail-page" id="mail-centre" aria-labelledby="mail-title">
    <header class="soc-mail-hero"><p class="mail-eyebrow">SOC LAB · LOCAL ACTIVITY CENTRE</p><h2 id="mail-title">Mail &amp; Notifications</h2><p>Incident updates, reviewed findings and rule changes — in one place.</p><span class="mail-hero-note">Local inbox only · no email service connected</span></header>
    <div class="mail-summary" id="mailSummary"><div class="mail-stat">Loading local notifications…</div></div>
+   <div class="mail-quick-overview" id="mailQuickOverview" aria-label="Inbox overview">Loading local activity overview…</div>
    <div class="mail-workspace">
     <div class="mail-browser">
      <div class="mail-browser-head"><h3>Notification inbox <span id="mailCount"></span></h3><button class="mail-icon-button" id="mailRefresh" type="button" title="Refresh local notifications">↻ Refresh</button></div>
@@ -1141,16 +1170,55 @@ $('#auditSearch').addEventListener('input',()=>{clearTimeout(auditTimer);auditTi
 
 // Mail & Notifications: local records only, no transport or outbound mail.
 let mailData=null,mailSelected=null,mailFilter='all',mailSearchText='';
+function mailCategoryIcon(category){
+ return ({'Escalation':'↗','Analyst review':'✓','Detection rule':'⚙','Evidence':'▣','Case update':'◷'})[category]||'✉';
+}
+function mailPriorityLabel(priority){
+ return priority==='High'?'High attention':priority==='Medium'?'Medium attention':'Informational';
+}
+const mailRuleLabels={
+ minimum_events:'Minimum authentication events',window_seconds:'Detection window (seconds)',
+ minimum_level:'Minimum Wazuh alert level',suggested_priority:'Suggested priority',
+ suggested_severity:'Suggested severity',enabled:'Rule enabled'
+};
+function mailValue(value){
+ if(typeof value==='boolean')return value?'Enabled':'Disabled';
+ if(value===null||value===undefined)return '—';
+ return String(value);
+}
+function mailRuleChanges(detail){
+ try{
+  const data=JSON.parse(detail);
+  if(!data || typeof data!=='object'||Array.isArray(data))return null;
+  const rows=Object.entries(data).filter(([key,delta])=>delta&&typeof delta==='object'&&Object.prototype.hasOwnProperty.call(delta,'before')&&Object.prototype.hasOwnProperty.call(delta,'after'));
+  if(!rows.length)return null;
+  return rows.map(([key,delta])=>({
+   label:mailRuleLabels[key]||key.replace(/_/g,' '),
+   from:mailValue(delta.before),to:mailValue(delta.after)
+  }));
+ }catch{return null}
+}
+function mailRuleChangeView(x,compact=false){
+ if(x.category!=='Detection rule')return null;
+ const changes=mailRuleChanges(x.detail);
+ if(!changes)return null;
+ if(compact)return changes.map(c=>c.label+': '+c.from+' → '+c.to).join(' · ');
+ return '<div class="mail-rule-changes">'+changes.map(c=>'<div class="mail-rule-change"><span>'+esc(c.label)+'</span><span class="mail-rule-values"><del>'+esc(c.from)+'</del><span aria-hidden="true">→</span><strong>'+esc(c.to)+'</strong></span></div>').join('')+'</div>';
+}
 async function loadMailCentre(){
  const itemsEl=$('#mailItems'),summary=$('#mailSummary');
  if(!itemsEl||!summary)return;
  try{
   mailData=await incidentRequest('/api/notifications');
   const stats=[
-   [mailData.total,'Local notifications'],[mailData.unread,'Unread'],[mailData.starred,'Starred'],
-   [mailData.linked_to_incidents,'Linked to incidents']
+   [mailData.total,'Local notifications','▣'],[mailData.unread,'Unread','✉'],[mailData.starred,'Starred','☆'],
+   [mailData.linked_to_incidents,'Linked to incidents','↗']
   ];
-  summary.innerHTML=stats.map(([number,label])=>'<div class="mail-stat"><span class="metric">'+number+'</span><small>'+esc(label)+'</small></div>').join('');
+  summary.innerHTML=stats.map(([number,label,symbol])=>'<div class="mail-stat"><span class="mail-stat-symbol" aria-hidden="true">'+symbol+'</span><span class="metric">'+number+'</span><small>'+esc(label)+'</small></div>').join('');
+  const unreadTotal=mailData.unread, latest=mailData.items[0];
+  const latestText=latest?esc(latest.subject):'No recorded activity yet';
+  const overview=$('#mailQuickOverview');
+  if(overview)overview.innerHTML='<div><strong>Inbox at a glance</strong><p>'+unreadTotal+' unread · '+mailData.starred+' starred · '+mailData.linked_to_incidents+' linked to incidents</p></div><div class="mail-overview-latest"><span>Most recent</span><b>'+latestText+'</b></div>';
   const badge=$('#mailUnreadBadge');if(badge){badge.hidden=!mailData.unread;badge.textContent=mailData.unread>99?'99+':String(mailData.unread)}
   $('#mailDisclaimer').textContent=mailData.disclaimer;
   if(!mailSelected && mailData.items.length)mailSelected=mailData.items[0].id;
@@ -1172,8 +1240,8 @@ function renderMailItems(){
  const list=mailFilteredItems(),root=$('#mailItems');
  $('#mailCount').textContent='('+list.length+')';
  root.innerHTML=list.length?list.map(x=>
-  '<button type="button" class="mail-item'+(x.is_read?'':' unread')+(mailSelected===x.id?' selected':'')+'" data-mail-id="'+esc(x.id)+'" aria-label="Read notification: '+esc(x.subject)+'"><span class="mail-symbol">'+(x.is_read?'✉':'●')+'</span>'
-  +'<span class="mail-item-body"><strong>'+esc(x.subject)+'</strong><span class="mail-item-preview">'+esc(x.detail)+'</span><span class="mail-item-footer">'+esc(x.category)+(x.is_starred?' · ★ Starred':'')+'</span><span class="mail-item-time">'+formatAuditTime(x.timestamp)+'</span></span></button>').join('')
+  '<button type="button" class="mail-item'+(x.is_read?'':' unread')+(mailSelected===x.id?' selected':'')+'" data-mail-id="'+esc(x.id)+'" aria-label="Read notification: '+esc(x.subject)+'"><span class="mail-symbol mail-symbol-'+esc(x.category.toLowerCase().replace(/[^a-z]+/g,'-'))+'" aria-hidden="true">'+mailCategoryIcon(x.category)+'</span>'
+  +'<span class="mail-item-body"><strong>'+esc(x.subject)+'</strong><span class="mail-item-preview">'+esc(mailRuleChangeView(x,true)||x.detail)+'</span><span class="mail-item-footer"><span class="mail-event-kind">'+esc(x.category)+'</span><span class="mail-priority '+(x.priority==='High'?'high':x.priority==='Low'?'low':'')+'">'+esc(mailPriorityLabel(x.priority))+'</span>'+(x.is_starred?' <span aria-label="Starred">★</span>':'')+'</span><span class="mail-item-time">'+formatAuditTime(x.timestamp)+'</span></span></button>').join('')
   :'<p class="mail-empty">No notifications match this filter.</p>';
  root.querySelectorAll('[data-mail-id]').forEach(b=>b.onclick=async()=>{
   mailSelected=b.dataset.mailId;const x=mailData.items.find(n=>n.id===mailSelected);
@@ -1188,7 +1256,7 @@ function renderMailReader(){
  const linked=x.incident_id?'<span>Linked incident <b>'+esc(x.incident_id)+'</b></span>':'';
  root.innerHTML='<div class="mail-reader-banner"><span class="mail-priority '+(x.priority==='High'?'high':x.priority==='Low'?'low':'')+'">'+esc(x.priority)+' priority</span><strong>'+esc(x.subject)+'</strong></div>'
   +'<div class="mail-reader-meta"><span>Source<b>'+esc(x.source)+'</b></span><span>Recorded by<b>'+esc(x.actor)+'</b></span><span>Recorded at<b>'+formatAuditTime(x.timestamp)+'</b></span>'+linked+'</div>'
-  +'<h3>Recorded activity details</h3><div class="mail-reader-detail">'+esc(x.detail)+'</div>'
+  +'<h3>Recorded activity details</h3>'+(mailRuleChangeView(x)||'<div class="mail-reader-detail">'+esc(x.detail)+'</div>')
   +'<div class="mail-reader-actions"><button type="button" id="mailMarkRead">'+(x.is_read?'Mark unread':'Mark read')+'</button><button type="button" id="mailStar">'+(x.is_starred?'★ Remove star':'☆ Star notification')+'</button>'
   +(x.incident_id?'<button type="button" class="primary" id="mailOpenIncident">View linked incident details</button>':'')+'</div>'
   +'<div id="mailIncidentDetail"></div><p class="view-note">This is a record of local SOC activity, not a delivered email or automated response.</p>';
