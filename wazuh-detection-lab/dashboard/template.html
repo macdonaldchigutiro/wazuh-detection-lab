@@ -481,6 +481,44 @@ body{background:#eef5fb;color:#102947}
 body.soc-mail-mode .content>*:not(#mail-centre){display:none!important}
 body.soc-mail-mode .soc-mail-page{margin:0;min-height:calc(100vh - 142px)}
 body.soc-mail-mode .content{max-width:1850px}
+
+/* Mail readability and navigation accessibility refresh */
+.soc-mail-hero{background-image:linear-gradient(90deg,rgba(3,19,44,.95) 0%,rgba(5,34,65,.85) 44%,rgba(5,34,65,.24) 100%),url('/assets/soc-network.svg');min-height:190px;padding:26px 34px}
+.soc-mail-hero h2,.soc-mail-page .soc-mail-hero h2{color:#fff!important;-webkit-text-fill-color:#fff!important;text-shadow:0 2px 10px #00152dba;font-size:clamp(28px,3vw,38px)!important;letter-spacing:-.6px;line-height:1.2;font-weight:800}
+.mail-eyebrow{font-size:12px;letter-spacing:1.6px;color:#9bf0ff!important;line-height:1.5}
+.soc-mail-hero>p:not(.mail-eyebrow){color:#ebf9ff;font-size:15px;line-height:1.55;margin-top:13px;max-width:610px}
+.mail-hero-note{color:#e5fbff;background:#10395d;border-color:#80c6e5;font-size:12.5px;line-height:1.45;padding:7px 12px}
+.mail-stat .metric{font-size:30px;color:#0b3052}
+.mail-stat small{font-size:13px;color:#4b6176;font-weight:650;line-height:1.4}
+.mail-browser-head h3{font-size:20px;font-weight:800;color:#123958}
+.mail-icon-button,.mail-reader button{font-size:13px}
+.mail-search input{font-size:14px}
+.mail-filters button{font-size:13px;padding:8px 13px}
+.mail-browser,.mail-reader{border-color:#b8d4e6}
+.mail-item{grid-template-columns:25px minmax(0,1fr);gap:13px;padding:17px 16px;line-height:1.5}
+.mail-symbol{width:24px;height:24px;font-size:15px}
+.mail-item-body strong{font-size:15px;font-weight:800;color:#122f4c;white-space:normal;line-height:1.4;overflow-wrap:anywhere}
+.mail-item-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;font-size:13px;line-height:1.5;color:#425c72;margin-top:6px;overflow-wrap:anywhere}
+.mail-item-footer{display:block;font-size:12px;color:#365a75;font-weight:700;margin-top:7px}
+.mail-item-time{display:block;margin-top:6px;font-size:12px;color:#50687d;font-weight:600;white-space:normal;line-height:1.5}
+.mail-item.unread .mail-item-body strong{color:#0c3e62}
+.mail-item.selected{border-left:4px solid #00a7d5;padding-left:12px;background:#e8f7ff}
+.mail-reader{padding:24px}
+.mail-reader-banner{background-image:linear-gradient(90deg,rgba(4,25,51,.92),rgba(5,48,76,.40)),url('/assets/soc-network.svg')}
+.mail-reader-banner strong{font-size:20px;line-height:1.5}
+.mail-reader-meta{font-size:13px;line-height:1.5;gap:14px 23px}
+.mail-reader-meta b{font-size:14px}
+.mail-reader h3{color:#153e60;font-size:18px}
+.mail-reader-detail{font-size:14px;line-height:1.7;color:#193d58;background:#f6fbff}
+.mail-disclaimer{font-size:12.5px;line-height:1.6;color:#415d75}
+.mail-reader-actions button{min-height:40px}
+.sidebar{overflow:hidden}
+.sidebar .nav{scrollbar-width:thin;scrollbar-color:#8db8d0 #0c3154;scroll-padding-block:12px;padding-bottom:18px}
+.sidebar .nav button{font-size:14px;line-height:1.35;min-height:51px;padding:11px 13px}
+.sidebar .nav button[data-view="mail"]{scroll-margin-block:18px}
+.sidebar .side-bottom{background:#0a2f50}
+@media (min-width:1250px){.mail-workspace{grid-template-columns:minmax(330px,.9fr) minmax(0,1.1fr)}}
+@media (max-width:800px){.soc-mail-hero{padding:23px 26px}.soc-mail-hero h2{font-size:28px!important}.mail-summary{gap:9px;padding:12px}.mail-stat{padding:12px}.mail-stat .metric{font-size:24px}.mail-workspace{padding:0 12px 12px}.mail-reader{padding:17px}}
 </style>
 </head>
 <body>
@@ -1115,6 +1153,7 @@ async function loadMailCentre(){
   summary.innerHTML=stats.map(([number,label])=>'<div class="mail-stat"><span class="metric">'+number+'</span><small>'+esc(label)+'</small></div>').join('');
   const badge=$('#mailUnreadBadge');if(badge){badge.hidden=!mailData.unread;badge.textContent=mailData.unread>99?'99+':String(mailData.unread)}
   $('#mailDisclaimer').textContent=mailData.disclaimer;
+  if(!mailSelected && mailData.items.length)mailSelected=mailData.items[0].id;
   renderMailItems();renderMailReader();
  }catch(e){itemsEl.textContent='Local notifications unavailable: '+e.message;summary.textContent='Unable to load local activity inbox';$('#mailReader').innerHTML='<p class="mail-empty">The inbox could not connect to the local notification API.</p>'}
 }
@@ -1134,8 +1173,7 @@ function renderMailItems(){
  $('#mailCount').textContent='('+list.length+')';
  root.innerHTML=list.length?list.map(x=>
   '<button type="button" class="mail-item'+(x.is_read?'':' unread')+(mailSelected===x.id?' selected':'')+'" data-mail-id="'+esc(x.id)+'" aria-label="Read notification: '+esc(x.subject)+'"><span class="mail-symbol">'+(x.is_read?'✉':'●')+'</span>'
-  +'<span class="mail-item-body"><strong>'+esc(x.subject)+'</strong><small>'+esc(x.detail)+'</small><small>'+esc(x.category)+' · '+(x.is_starred?'★ Starred':'Local activity')+'</small></span>'
-  +'<span class="mail-item-time">'+formatAuditTime(x.timestamp)+'</span></button>').join('')
+  +'<span class="mail-item-body"><strong>'+esc(x.subject)+'</strong><span class="mail-item-preview">'+esc(x.detail)+'</span><span class="mail-item-footer">'+esc(x.category)+(x.is_starred?' · ★ Starred':'')+'</span><span class="mail-item-time">'+formatAuditTime(x.timestamp)+'</span></span></button>').join('')
   :'<p class="mail-empty">No notifications match this filter.</p>';
  root.querySelectorAll('[data-mail-id]').forEach(b=>b.onclick=async()=>{
   mailSelected=b.dataset.mailId;const x=mailData.items.find(n=>n.id===mailSelected);
