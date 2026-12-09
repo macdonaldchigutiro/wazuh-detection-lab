@@ -1534,7 +1534,7 @@ function navigateSocView(view){
  if(overviewMode){loadSocOverview();window.scrollTo({top:0,behavior:'instant'});return}
  if(sectionMode){
   if(view==='cases'){loadPersistentCase()}
-  if(view==='history'){loadAudit()}
+  if(view==='history'){refreshAudit()}
   if(view==='reports'){loadSavedReports()}
   window.scrollTo({top:0,behavior:'instant'});return;
  }
