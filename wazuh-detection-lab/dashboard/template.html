@@ -1411,9 +1411,10 @@ function navigateSocView(view){
  if(target)target.scrollIntoView({behavior:'smooth',block:'start'});
 }
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>navigateSocView(b.dataset.view)));
-if(location.hash==='#mail-centre')navigateSocView('mail');
-else if(location.hash==='#soc-overview')navigateSocView('overview');
-if(D&&D.versions){render();story();initAudit();loadMailCentre()}else document.querySelector('.content').insertAdjacentHTML('afterbegin','<p class="gap">No simulation data embedded. Run python tools/lab.py to generate dashboard/index.html.</p>');
+if(D&&D.versions){render();story();initAudit();loadMailCentre();
+ if(location.hash==='#mail-centre')navigateSocView('mail');
+ else if(location.hash==='#soc-overview'||!location.hash)navigateSocView('overview');
+}else document.querySelector('.content').insertAdjacentHTML('afterbegin','<p class="gap">No simulation data embedded. Run python tools/lab.py to generate dashboard/index.html.</p>');
 </script>
 </body>
 </html>
