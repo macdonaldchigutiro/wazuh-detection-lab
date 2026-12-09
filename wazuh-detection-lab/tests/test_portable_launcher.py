@@ -68,9 +68,9 @@ class PortableLauncherTests(unittest.TestCase):
         process = unittest.mock.Mock()
         process.poll.return_value = None
         process.wait.return_value = 0
-        with patch.object(launcher, "assert_port_available", side_effect=lambda: calls.append("port")), \\
-             patch.object(launcher.subprocess, "Popen", return_value=process), \\
-             patch.object(launcher, "wait_for_health", side_effect=lambda p: calls.append("health")), \\
+        with patch.object(launcher, "assert_port_available", side_effect=lambda: calls.append("port")), \
+             patch.object(launcher.subprocess, "Popen", return_value=process), \
+             patch.object(launcher, "wait_for_health", side_effect=lambda p: calls.append("health")), \
              patch.object(launcher.webbrowser, "open", side_effect=lambda url: calls.append("browser")):
             self.assertEqual(launcher.run_server(), 0)
         self.assertEqual(calls, ["port", "health", "browser"])
