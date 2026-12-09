@@ -1,4 +1,5 @@
 """Offline tests for read-only collector, backup snapshot and browser-note persistence."""
+from contextlib import closing
 import json
 import sqlite3
 import sys
@@ -55,7 +56,6 @@ class ReadinessTest(unittest.TestCase):
         self.assertEqual(again["imported"],0)
         self.assertEqual(again["duplicates"],2)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM wazuh_collector_checkpoint").fetchone()[0],1)
-        self.assertIn("search_after",str(fetches[-1]) if False else "search_after") if False else None
 
     def test_collector_malformed_page_does_not_advance_checkpoint(self):
         def bad(query):
@@ -98,7 +98,7 @@ class ReadinessTest(unittest.TestCase):
             self.assertIn("data/incidents.sqlite3",manifest["files"])
             file=Path(self.temp.name)/"restored.sqlite3"
             file.write_bytes(archive.read("data/incidents.sqlite3"))
-        with sqlite3.connect(file) as db:
+        with closing(sqlite3.connect(file)) as db:
             self.assertEqual(db.execute("SELECT notes FROM lab_triage_notes").fetchone()[0],"Saved investigation")
             self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0],"ok")
         with self.assertRaises(FileExistsError):
