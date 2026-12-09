@@ -447,3 +447,17 @@ Regression tests cover real notification generation from SQLite incident, review
 The local notification screen now includes a short **Inbox at a glance** row that reports unread/starred/incident-linked totals and the latest real activity. Notification rows include an icon corresponding to their local category and a clearly labelled High attention, Medium attention or Informational badge. These labels are heuristics derived from local event categories, not validated live threat severity.
 
 Saved rule-change JSON is **only transformed for display**: the backend keeps its original structured audit record. The inbox now renders human-readable differences like **Minimum authentication events: 2 → 3**, both in the inbox preview and the detailed notification reader. Other event details remain escaped plain text. This interface-only change does not modify any audit entries, incident statuses, or stored notification preferences.
+
+## SOC Operations Overview (blue-network portfolio landing page)
+
+The **Overview** tab now opens a dedicated SOC operations screen, using the existing blue-network design and original Wazuh SOC Lab branding. On an ordinary launch of `http://127.0.0.1:8765/dashboard`, Overview is selected by default; the `#mail-centre` URL continues to open Mail & Notifications. A direct Overview URL is `http://127.0.0.1:8765/dashboard#soc-overview`.
+
+The cards and charts are **derived from stored lab data, not mock figures**:
+- `GET /api/cases`: total persisted and active incidents (active excludes Resolved and Closed), and P1–P4 priority distribution.
+- `GET /api/analyst-workflow`: current pending/reviewed findings, review coverage and manual escalation count.
+- `GET /api/notifications`: five most recent local activity events with recorded actor and UTC timestamp.
+- Embedded synthetic versions: case pass rate, attack detection results, fixture false positives and mean detection delay. Version selection on the existing Detection Lab page updates these indicators.
+
+A readable warning notes that these are offline synthetic measurements, not production Wazuh events. **Explore detections**, **Manage incidents**, **Open analyst queue**, and **View full activity history** actions navigate to the existing working pages; the incident backend, case lifecycle, evidence and saved data remain unchanged.
+
+The overview intentionally does not claim live Wazuh manager connection, active response automation, real-world accuracy or email delivery. If an offline API is unavailable, its affected panel displays a specific error while synthetic test metrics remain available.
