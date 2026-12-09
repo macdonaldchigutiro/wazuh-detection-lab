@@ -17,6 +17,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 from report_view import render_report
 from notification_centre import initialize as init_notification_centre, listing as notification_listing, set_state as change_notification_state
+from triage_store import initialize as init_triage_store, get_note as get_lab_triage, save as save_lab_triage
+from wazuh_collector_state import initialize as init_collector_state
 from detection_engineering import initialize as init_detection_rules, rules as detection_rules, update_rule as edit_detection_rule, overview as detection_overview, benchmark as detection_benchmark
 from analyst_workflow import initialize as init_analyst_workflow, dashboard as analyst_dashboard, review as analyst_review, escalate as analyst_escalate, rule_change as audit_rule_change
 from ingestion_monitor import history as ingestion_history, correlation as ingestion_correlation
@@ -105,6 +107,8 @@ def init_database():
         init_detection_rules(db)
         init_analyst_workflow(db)
         init_notification_centre(db)
+        init_triage_store(db)
+        init_collector_state(db)
         # Add fields without dropping or recreating existing incident/activity rows.
         existing = {r["name"] for r in db.execute("PRAGMA table_info(incidents)")}
         new_columns = {
@@ -303,6 +307,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
             return self.wfile.write(payload)
+        if route.startswith("/api/lab-triage/"):
+            parts = route.strip("/").split("/")
+            if len(parts) != 4:
+                return self.send_json({"error": "Invalid triage path"}, 404)
+            try:
+                with connect() as db:
+                    return self.send_json(get_lab_triage(db,parts[2],parts[3]))
+            except ValueError as exc:
+                return self.send_json({"error": str(exc)}, 400)
         if route == "/api/health":
             return self.send_json({"status": "ok", "mode": "local-simulation", "database": "SQLite"})
         if route == "/api/notifications":
@@ -607,6 +620,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         route = urlparse(self.path).path
+        if route.startswith("/api/lab-triage/"):
+            parts=route.strip("/").split("/")
+            if len(parts)!=4:
+                return self.send_json({"error":"Invalid triage path"},404)
+            try:
+                payload=self.read_body()
+                with connect() as db:
+                    return self.send_json(save_lab_triage(db,parts[2],parts[3],payload))
+            except (ValueError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+                return self.send_json({"error":str(exc)},400)
+
         parts = route.strip("/").split("/")
         if len(parts) == 4 and parts[:2] == ["api", "analyst-workflow"] and parts[3] in ("review", "escalate"):
             try:
