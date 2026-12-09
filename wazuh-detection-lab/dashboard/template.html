@@ -671,6 +671,19 @@ body.soc-section-mode.soc-view-detections .kpi-icon{background:#e0f6ff;color:#08
 .saved-report-card a:hover{background:#065a83}
 .saved-report-note{display:block;margin-top:15px;font-size:12px;color:#58748b}
 @media(max-width:840px){.workspace-head-row{align-items:start;flex-direction:column}.workspace-head-actions{justify-content:flex-start}.soc-workspace-head{padding:23px}.ops-source-switch{flex-wrap:wrap}}
+.soc-about{border:1px solid #c6deeb;border-radius:18px;overflow:hidden;background:#edf6fc;box-shadow:0 8px 26px #08314a12}
+.about-hero{background:linear-gradient(90deg,#061b35f0,#07466c9c),url('/assets/soc-network.svg') center/cover no-repeat;padding:32px 35px;color:#fff}
+.about-hero h1{font-size:36px;color:#fff;margin:0 0 12px}
+.about-hero>p:not(.ops-eyebrow){color:#dff7ff;font-size:15px;line-height:1.6}
+.about-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:18px}
+.about-grid .ops-panel{margin:0}
+.about-grid ul{padding-left:22px;font-size:14px;line-height:1.85;color:#294c67}
+.about-next{margin:0 18px 18px;background:#fff;border:1px solid #c8e1ee;border-left:4px solid #0da8d8;border-radius:12px;padding:18px;color:#254860}
+.about-next h2{color:#153f5f;font-size:20px}
+.about-next p{font-size:14px;line-height:1.7}
+.about-next button{margin:8px 8px 0 0;border:0;background:#087da9;border-radius:9px;padding:11px 14px;color:#fff;font-size:13px;font-weight:800}
+body.soc-section-mode.soc-view-settings .content>#soc-about{display:block!important}
+@media(max-width:780px){.about-grid{grid-template-columns:1fr}.about-hero{padding:24px}}
 </style>
 </head>
 <body>
@@ -746,6 +759,14 @@ body.soc-section-mode.soc-view-detections .kpi-icon{background:#e0f6ff;color:#08
  <section class="card" id="frameworks-section"><h2>Frameworks and detection method</h2><p class="sub">How the simulation maps to security frameworks and Wazuh configuration.</p><div class="steps" id="steps"></div><div class="tech" id="att"></div></section>
  <section id="saved-report-collection" class="saved-report-collection" aria-labelledby="saved-reports-heading"><div class="saved-report-head"><div><h2 id="saved-reports-heading">Saved incident reports</h2><p>Open the existing local printable reports for your saved cases.</p></div><button type="button" id="savedReportsRefresh">↻ Refresh</button></div><div id="savedReportsList" class="saved-report-list"><p class="view-note">Loading saved case reports…</p></div><small class="saved-report-note">Reports reflect local saved investigations; print or save as PDF using your browser.</small></section>
  <section class="card" id="incident-section"><h2>Incident report: brute force against j.okafor</h2><p class="sub">Case C03; synthetic events. Full narrative in docs/incident-report.md.</p><ul class="story" id="story"></ul></section>
+ <section id="soc-about" class="soc-about" aria-labelledby="soc-about-title">
+   <div class="about-hero"><p class="ops-eyebrow">SYSTEM STATUS &amp; ROADMAP</p><h1 id="soc-about-title">About Wazuh SOC Lab</h1><p>An offline, locally hosted security investigation and detection engineering portfolio project.</p><span class="ops-simulation-label">Local deployment · Wazuh manager integration pending</span></div>
+   <div class="about-grid">
+    <article class="ops-panel"><h2>Currently available</h2><ul><li>Reproducible synthetic detection testing and scenario timelines</li><li>Offline Wazuh JSON/NDJSON alert import and correlation</li><li>Analyst review queue, verdict history and manual escalation</li><li>Case management, evidence hashes, reports and local notifications</li><li>Rule tuning history and incident activity audit</li></ul></article>
+    <article class="ops-panel"><h2>Not yet connected</h2><ul><li>Live Wazuh manager, authentic agent telemetry and alerts</li><li>Authenticated read-only event collection over TLS</li><li>Live detection rates, agent-health measures and monitoring</li><li>Real email notifications and external delivery</li><li>Production authentication, remote access or automated response</li></ul></article>
+   </div>
+   <div class="about-next"><h2>Next infrastructure milestone</h2><p>Prepare a Wazuh manager on a separate trusted laptop or VM, secure its HTTPS certificate and read-only collector, and validate imported records before introducing real monitoring. Keep this unauthenticated dashboard bound to 127.0.0.1.</p><button type="button" data-about-jump="overview">Return to operations overview ↗</button><button type="button" data-about-jump="cases">Open saved investigations ↗</button></div>
+  </section>
  <section class="soc-mail-page" id="mail-centre" aria-labelledby="mail-title">
    <header class="soc-mail-hero"><p class="mail-eyebrow">SOC LAB · LOCAL ACTIVITY CENTRE</p><h2 id="mail-title">Mail &amp; Notifications</h2><p>Incident updates, reviewed findings and rule changes — in one place.</p><span class="mail-hero-note">Local inbox only · no email service connected</span></header>
    <div class="mail-summary" id="mailSummary"><div class="mail-stat">Loading local notifications…</div></div>
@@ -1511,9 +1532,10 @@ async function loadSavedReports(){
 }
 $('#savedReportsRefresh').onclick=loadSavedReports;
 document.querySelectorAll('[data-workspace-action]').forEach(b=>b.onclick=()=>navigateSocView(b.dataset.workspaceAction));
+document.querySelectorAll('[data-about-jump]').forEach(b=>b.onclick=()=>navigateSocView(b.dataset.aboutJump));
 const scrollToTarget={overview:'#kpis',detections:'#detect-view',incidents:'#evidence-section',cases:'#persistent-cases',history:'#audit-centre',rules:'#frameworks-section',reports:'#incident-section',mail:'#mail-centre',settings:'footer'};
 function navigateSocView(view){
- const mailMode=view==='mail',overviewMode=view==='overview',sectionMode=!!workspacePages[view]&&view!=='settings';
+ const mailMode=view==='mail',overviewMode=view==='overview',sectionMode=!!workspacePages[view];
  document.body.classList.toggle('soc-mail-mode',mailMode);
  document.body.classList.toggle('soc-overview-mode',overviewMode);
  document.body.classList.toggle('soc-section-mode',sectionMode);
