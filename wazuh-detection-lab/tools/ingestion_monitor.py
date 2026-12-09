@@ -40,6 +40,8 @@ def initialize(db: sqlite3.Connection) -> None:
 def source_key(origin: str, filename: str = "") -> str:
     if origin == "sample":
         return "demo:built-in"
+    if origin == "manager-readonly":
+        return "indexer:read-only"
     if origin != "file-import":
         raise ValueError("Unknown alert source")
     if not isinstance(filename, str) or len(filename) > MAX_SOURCE:
