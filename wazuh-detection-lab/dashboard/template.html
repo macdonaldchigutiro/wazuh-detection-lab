@@ -1457,10 +1457,8 @@ async function loadSocOverview(){
   priority.innerHTML='<div class="ops-pairs"><div class="ops-pair"><strong>'+cases.length+'</strong><span>Total persisted incidents</span></div><div class="ops-pair"><strong>'+open+'</strong><span>Active incidents</span></div></div>'
    +levels.map((p,i)=>'<div class="ops-priority-row"><span>'+p+'</span><div class="ops-priority-track"><div class="ops-priority-bar '+p.toLowerCase()+'" style="width:'+(counts[i]/max*100)+'%"></div></div><strong>'+counts[i]+'</strong></div>').join('');
  }else priority.innerHTML='<p class="ops-error">Saved incident data is unavailable. Check your local case server.</p>';
- $('#opsRuleVersion').textContent=ver;
- const pct=m.total?Math.round(100*m.passed/m.total):0;
- detections.innerHTML='<div class="ops-progress-line"><span>Labelled fixture pass rate</span><strong>'+m.passed+' / '+m.total+'</strong></div><div class="ops-meter" role="progressbar" aria-label="Synthetic fixture pass rate" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><div class="ops-meter-fill" style="width:'+pct+'%"></div></div>'
-  +'<div class="ops-pairs"><div class="ops-pair"><strong>'+m.detected+'/'+m.malicious+'</strong><span>Malicious cases detected</span></div><div class="ops-pair"><strong>'+m.false_positives+'</strong><span>Fixture false positives</span></div><div class="ops-pair"><strong>'+esc(dur(m.mttd))+'</strong><span>Mean detection delay</span></div><div class="ops-pair"><strong>'+m.total+'</strong><span>Labelled test cases</span></div></div>';
+ // The display is handled by renderOpsDetection() according to the selected source.
+ renderOpsDetection();
  if(events){
   recent.innerHTML=events.length?events.slice(0,5).map(x=>
     '<div class="ops-activity-row"><span class="ops-activity-icon" aria-hidden="true">'+mailCategoryIcon(x.category)+'</span><div><strong>'+esc(x.subject)+'</strong><span>'+formatAuditTime(x.timestamp)+' · '+esc(x.actor)+'</span></div></div>').join('')
@@ -1472,16 +1470,74 @@ document.querySelectorAll('[data-ops-jump]').forEach(b=>b.onclick=()=>navigateSo
 function pick(id,eventId){sel=id;remember('case',sel);selectedEventId=eventId||null;render();if(eventId)document.querySelector('#evidence-section').scrollIntoView({behavior:'smooth',block:'start'})}
 function render(){seg();kpis();lanes();detail();loadTriage();feed();frameworks();renderEvidence();loadPersistentCase();if(document.body.classList.contains('soc-overview-mode'))loadSocOverview()}
 $('#caseSearch').addEventListener('input',e=>{caseQuery=e.target.value;lanes()});$('#globalSearch').addEventListener('input',e=>{caseQuery=e.target.value;$('#caseSearch').value=caseQuery;lanes()});$('#caseFilter').addEventListener('change',e=>{caseFilter=e.target.value;lanes()});$('#sevFilter').addEventListener('change',e=>{severityFilter=e.target.value;lanes()});document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#globalSearch').focus()}});
+let opsDetectionMode='lab';
+function renderOpsDetection(){
+ const root=$('#opsDetection'),desc=$('#opsDetectionDesc');
+ if(!root)return;
+ const live=opsDetectionMode==='live';
+ $('#opsLiveMode').setAttribute('aria-pressed',String(live));
+ $('#opsLabMode').setAttribute('aria-pressed',String(!live));
+ if(live){
+  desc.textContent='Live Wazuh readiness — no manager connection is configured';
+  root.innerHTML='<div class="ops-live-disconnected"><strong>Live Wazuh · Not connected</strong>A live manager and authenticated read-only collector are not configured. No real alert counts or response metrics are available.</div>'
+   +'<div class="ops-live-fields"><div><b>—</b><small>Real security alerts</small></div><div><b>—</b><small>Connected agents</small></div><div><b>—</b><small>Critical alerts</small></div><div><b>—</b><small>Detection latency</small></div></div>'
+   +'<p class="view-note">Continue using Detection Lab for safe, repeatable tests until the second laptop and Wazuh manager are securely connected.</p>';
+ }else{
+  desc.innerHTML='Labelled synthetic test fixtures — ruleset <strong id="opsRuleVersion">'+esc(ver)+'</strong>';
+  const m=V().metrics,pct=m.total?Math.round(100*m.passed/m.total):0;
+  root.innerHTML='<div class="ops-progress-line"><span>Labelled fixture pass rate</span><strong>'+m.passed+' / '+m.total+'</strong></div><div class="ops-meter" role="progressbar" aria-label="Synthetic fixture pass rate" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><div class="ops-meter-fill" style="width:'+pct+'%"></div></div>'
+  +'<div class="ops-pairs"><div class="ops-pair"><strong>'+m.detected+'/'+m.malicious+'</strong><span>Malicious cases detected</span></div><div class="ops-pair"><strong>'+m.false_positives+'</strong><span>Fixture false positives</span></div><div class="ops-pair"><strong>'+esc(dur(m.mttd))+'</strong><span>Mean detection delay</span></div><div class="ops-pair"><strong>'+m.total+'</strong><span>Labelled test cases</span></div></div>';
+ }
+}
+$('#opsLiveMode').onclick=()=>{opsDetectionMode='live';renderOpsDetection()};
+$('#opsLabMode').onclick=()=>{opsDetectionMode='lab';renderOpsDetection()};
+const workspacePages={
+ detections:['DETECTION ENGINEERING','Detections & Lab Testing','Explore synthetic detection scenarios, severity, simulated alert timelines and underlying test evidence.','Synthetic rule emulation · Not live manager alerts'],
+ incidents:['EVENT INVESTIGATION','Incidents & Event Evidence','Inspect the underlying synthetic authentication events and identify alert-triggering activity.','Synthetic events · Not confirmed real-world threats'],
+ cases:['INCIDENT RESPONSE','Case Management & Analyst Workflow','Manage saved incident lifecycles, evidence, analyst reviews, escalation and audit history.','Locally saved investigations · SQLite persistence'],
+ history:['AUDIT AND INVESTIGATION','Activity History & Audit Centre','Search recorded incident actions, verify accountability and export local audit history.','Local audit records · Not tamper-proof compliance logging'],
+ rules:['DETECTION FRAMEWORKS','Rules & Detection Engineering','Review framework mapping and local detection methods, with rule tuning in Case Management.','Offline rule engineering · Validate with Wazuh before deployment'],
+ reports:['INVESTIGATION REPORTING','Reports & Evidence','Open and print saved incident reports, and inspect the synthetic investigation narrative.','Locally generated reports · Print or save as PDF'],
+ settings:['ABOUT THIS LAB','Lab Configuration & Limitations','Understand how this offline SOC simulation works and what real-manager integration will require.','No live Wazuh manager connected']
+};
+async function loadSavedReports(){
+ const root=$('#savedReportsList');if(!root)return;
+ try{
+  const data=await incidentRequest('/api/cases'),cases=data.cases||[];
+  root.innerHTML=cases.length?cases.map(c=>
+   '<article class="saved-report-card"><strong>'+esc(c.id)+'</strong><p>'+esc(c.title)+'</p><div class="saved-report-meta"><span>Status: '+esc(c.status)+'</span><span>Priority: '+esc(c.priority||'—')+'</span></div><a target="_blank" rel="noopener" href="/reports/'+encodeURIComponent(c.id)+'">Open printable report ↗</a></article>').join('')
+   :'<p class="view-note">No saved local incident reports are available.</p>';
+ }catch(e){root.innerHTML='<p class="ops-error">Unable to load saved reports: '+esc(e.message)+'</p>'}
+}
+$('#savedReportsRefresh').onclick=loadSavedReports;
+document.querySelectorAll('[data-workspace-action]').forEach(b=>b.onclick=()=>navigateSocView(b.dataset.workspaceAction));
 const scrollToTarget={overview:'#kpis',detections:'#detect-view',incidents:'#evidence-section',cases:'#persistent-cases',history:'#audit-centre',rules:'#frameworks-section',reports:'#incident-section',mail:'#mail-centre',settings:'footer'};
 function navigateSocView(view){
- const mailMode=view==='mail',overviewMode=view==='overview';
+ const mailMode=view==='mail',overviewMode=view==='overview',sectionMode=!!workspacePages[view]&&view!=='settings';
  document.body.classList.toggle('soc-mail-mode',mailMode);
  document.body.classList.toggle('soc-overview-mode',overviewMode);
+ document.body.classList.toggle('soc-section-mode',sectionMode);
+ for(const item of Object.keys(workspacePages))document.body.classList.toggle('soc-view-'+item,sectionMode&&view===item);
+ const workspace=$('#soc-workspace-head');
+ if(sectionMode){
+  const [eyebrow,title,description,context]=workspacePages[view];
+  $('#soc-workspace-eyebrow').textContent='WAZUH SOC LAB · '+eyebrow;
+  $('#soc-workspace-title').textContent=title;
+  $('#soc-workspace-description').textContent=description;
+  $('#soc-workspace-context').textContent=context;
+  workspace.hidden=false;
+ }else workspace.hidden=true;
  document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n.dataset.view===view));
  const selectedNav=document.querySelector('.nav button[data-view="'+view+'"]');
  if(selectedNav)selectedNav.scrollIntoView({behavior:'instant',block:'nearest',inline:'nearest'});
  if(mailMode){loadMailCentre();window.scrollTo({top:0,behavior:'instant'});return}
  if(overviewMode){loadSocOverview();window.scrollTo({top:0,behavior:'instant'});return}
+ if(sectionMode){
+  if(view==='cases'){loadPersistentCase()}
+  if(view==='history'){loadAudit()}
+  if(view==='reports'){loadSavedReports()}
+  window.scrollTo({top:0,behavior:'instant'});return;
+ }
  const target=document.querySelector(scrollToTarget[view])||$('#persistent-cases');
  if(target)target.scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -1489,6 +1545,7 @@ document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',(
 if(D&&D.versions){render();story();initAudit();loadMailCentre();
  if(location.hash==='#mail-centre')navigateSocView('mail');
  else if(location.hash==='#soc-overview'||!location.hash)navigateSocView('overview');
+ else if(location.hash.startsWith('#soc-view-')&&workspacePages[location.hash.slice(10)])navigateSocView(location.hash.slice(10));
 }else document.querySelector('.content').insertAdjacentHTML('afterbegin','<p class="gap">No simulation data embedded. Run python tools/lab.py to generate dashboard/index.html.</p>');
 </script>
 </body>
