@@ -6,6 +6,7 @@ The archive may contain sensitive investigation content: keep it private.
 """
 from __future__ import annotations
 import argparse
+from contextlib import closing
 from datetime import datetime,timezone
 import hashlib
 import json
@@ -28,8 +29,8 @@ def build_backup(output: Path, db_path: Path=DEFAULT_DB):
         raise FileExistsError("Backup file already exists; choose a new filename")
     with tempfile.TemporaryDirectory() as folder:
         snapshot=Path(folder)/"incidents.sqlite3"
-        with sqlite3.connect(f"file:{db_path.resolve().as_posix()}?mode=ro",uri=True) as source:
-            with sqlite3.connect(snapshot) as dest:
+        with closing(sqlite3.connect(f"file:{db_path.resolve().as_posix()}?mode=ro",uri=True)) as source:
+            with closing(sqlite3.connect(snapshot)) as dest:
                 source.backup(dest)
                 if dest.execute("PRAGMA integrity_check").fetchone()[0]!="ok":
                     raise RuntimeError("SQLite snapshot integrity check failed")
