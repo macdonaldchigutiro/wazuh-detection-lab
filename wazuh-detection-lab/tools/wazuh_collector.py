@@ -8,6 +8,7 @@ Requires the indexer 'id' field to be sortable keyword; fail closed otherwise.
 """
 from __future__ import annotations
 
+import argparse
 import base64
 from datetime import datetime, timedelta, timezone
 import ipaddress
@@ -148,15 +149,43 @@ def poll(db, fetch, *, source=SOURCE, initial_since="2026-01-01T00:00:00+00:00")
             "watermark":maximum.isoformat(),"overlap_seconds":OVERLAP_SECONDS}
 
 
-def main():
+def preflight(origin, ctx, env):
+    """Check TLS, authentication and index search permissions without reading alerts.
+
+    This uses a read-only zero-hit _search request and does not open SQLite,
+    change a checkpoint or save sensitive credentials.
+    """
+    fetch_page(origin, ctx, env, {
+        "size": 0,
+        "track_total_hits": False,
+        "query": {"match_all": {}}
+    })
+    return {
+        "status": "connected",
+        "mode": "read-only-indexer",
+        "index_pattern": INDEX_PATTERN,
+        "wrote_alerts": 0,
+        "checkpoint_changed": False,
+        "next_step": "Run without --check to import indexed alerts."
+    }
+
+
+def main(argv=None):
     # Explicit CLI invocation only. Never run automatically during app startup.
-    env=os.environ
-    origin,ctx=endpoint(env)
-    init_database()
-    with connect() as db:
-        result=poll(db,lambda query: fetch_page(origin,ctx,env,query),
-                    initial_since=env.get("WAZUH_INITIAL_SINCE","2026-01-01T00:00:00+00:00"))
-    print(json.dumps(result,indent=2))
+    parser = argparse.ArgumentParser(description="Optional read-only Wazuh Indexer collector")
+    parser.add_argument("--check", action="store_true",
+                        help="Verify TLS, authentication and read-only search without importing")
+    args = parser.parse_args(argv)
+    env = os.environ
+    origin, ctx = endpoint(env)
+    if args.check:
+        result = preflight(origin, ctx, env)
+    else:
+        init_database()
+        with connect() as db:
+            result = poll(db, lambda query: fetch_page(origin, ctx, env, query),
+                          initial_since=env.get("WAZUH_INITIAL_SINCE", "2026-01-01T00:00:00+00:00"))
+    print(json.dumps(result, indent=2))
 
 
 if __name__=="__main__":
