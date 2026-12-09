@@ -684,6 +684,11 @@ body.soc-section-mode.soc-view-detections .kpi-icon{background:#e0f6ff;color:#08
 .about-next button{margin:8px 8px 0 0;border:0;background:#087da9;border-radius:9px;padding:11px 14px;color:#fff;font-size:13px;font-weight:800}
 body.soc-section-mode.soc-view-settings .content>#soc-about{display:block!important}
 @media(max-width:780px){.about-grid{grid-template-columns:1fr}.about-hero{padding:24px}}
+
+.rules-shortcut{border:1px solid #badaeb;background:#eef9fe;border-left:4px solid #09a2d1;border-radius:12px;padding:18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px;margin:18px 0 22px}
+.rules-shortcut strong{color:#144263;font-size:16px}
+.rules-shortcut p{color:#48697e;font-size:13px;line-height:1.55;margin:6px 0 0;max-width:700px}
+.rules-shortcut button{background:#097dad;color:#fff;border:1px solid #097dad;border-radius:9px;padding:12px 16px;white-space:nowrap;font-weight:750}
 </style>
 </head>
 <body>
@@ -756,7 +761,7 @@ body.soc-section-mode.soc-view-settings .content>#soc-about{display:block!import
   <p id="auditError" class="audit-error" role="status"></p>
   <p class="audit-footnote">Audit actor reflects the value recorded at the time of the action (older entries may say “Local analyst”). “Assigned analyst” is a current case field and is not proof of who performed a past action. This is a local demonstration, not a tamper-proof compliance audit.</p>
  </section>
- <section class="card" id="frameworks-section"><h2>Frameworks and detection method</h2><p class="sub">How the simulation maps to security frameworks and Wazuh configuration.</p><div class="steps" id="steps"></div><div class="tech" id="att"></div></section>
+ <section class="card" id="frameworks-section"><h2>Frameworks and detection method</h2><p class="sub">How the simulation maps to security frameworks and Wazuh configuration.</p><div class="rules-shortcut"><div><strong>Customisable detection rules</strong><p>Manage local DE-001, DE-002 and DE-003 thresholds, review suggestions and see every saved rule change in Case Management.</p></div><button id="openDetectionRuleTuning" type="button">Open rule tuning ↗</button></div><div class="steps" id="steps"></div><div class="tech" id="att"></div></section>
  <section id="saved-report-collection" class="saved-report-collection" aria-labelledby="saved-reports-heading"><div class="saved-report-head"><div><h2 id="saved-reports-heading">Saved incident reports</h2><p>Open the existing local printable reports for your saved cases.</p></div><button type="button" id="savedReportsRefresh">↻ Refresh</button></div><div id="savedReportsList" class="saved-report-list"><p class="view-note">Loading saved case reports…</p></div><small class="saved-report-note">Reports reflect local saved investigations; print or save as PDF using your browser.</small></section>
  <section class="card" id="incident-section"><h2>Incident report: brute force against j.okafor</h2><p class="sub">Case C03; synthetic events. Full narrative in docs/incident-report.md.</p><ul class="story" id="story"></ul></section>
  <section id="soc-about" class="soc-about" aria-labelledby="soc-about-title">
@@ -1531,6 +1536,12 @@ async function loadSavedReports(){
  }catch(e){root.innerHTML='<p class="ops-error">Unable to load saved reports: '+esc(e.message)+'</p>'}
 }
 $('#savedReportsRefresh').onclick=loadSavedReports;
+$('#openDetectionRuleTuning').onclick=async()=>{
+ navigateSocView('cases');
+ try{await loadPersistentCase()}catch(e){}
+ const target=$('#detectionPhase9');
+ if(target)target.scrollIntoView({behavior:'smooth',block:'start'});
+};
 document.querySelectorAll('[data-workspace-action]').forEach(b=>b.onclick=()=>navigateSocView(b.dataset.workspaceAction));
 document.querySelectorAll('[data-about-jump]').forEach(b=>b.onclick=()=>navigateSocView(b.dataset.aboutJump));
 const scrollToTarget={overview:'#kpis',detections:'#detect-view',incidents:'#evidence-section',cases:'#persistent-cases',history:'#audit-centre',rules:'#frameworks-section',reports:'#incident-section',mail:'#mail-centre',settings:'footer'};
