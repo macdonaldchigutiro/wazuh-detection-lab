@@ -1,7 +1,7 @@
-"""Phase 8C: non-networking future Wazuh manager connection readiness.
+"""Local dashboard readiness for a separately configured read-only Wazuh Indexer collector.
 
-No outbound connection, credentials in responses, credential persistence, or
-automatic syncing. Transport design must be separately implemented and reviewed.
+Never connects to Wazuh or returns credentials. The collector is a separate,
+explicit CLI that reads indexed alerts; manager API 55000 is not used for alerts.
 """
 from __future__ import annotations
 
@@ -34,7 +34,9 @@ def status(env=None):
     if not token_set:
         errors.append("Manager credentials are not configured")
     return {
-        "mode": "offline-only",
+        "mode": "offline-dashboard-with-optional-indexer-collector",
+        "collector_available": True,
+        "collector_automatic_sync_enabled": False,
         "connection_enabled": False,
         "network_requests_performed": 0,
         "manager_host_set": bool(host),
@@ -42,13 +44,15 @@ def status(env=None):
         "manager_port": port_number,
         "token_present": token_set,
         "tls_verification_required": True,
-        "readiness": "configuration-incomplete" if errors else "configuration-present-transport-not-implemented",
+        "readiness": "manager-api-configuration-incomplete" if errors else "manager-api-config-present-indexer-separately-configured",
         "checks": errors,
         "next_steps": [
             "Install a Wazuh manager on an isolated trusted LAN or VM",
             "Verify HTTPS certificate identity and use a least-privileged read-only account",
-            "Build a separate read-only collector with bounded polling and cursor recovery",
+            "Configure WAZUH_INDEXER_* variables for the separate read-only Indexer collector",
+            "Run python tools/wazuh_collector.py --check to verify Indexer access",
+            "Run python tools/wazuh_collector.py explicitly to import alerts",
             "Keep this unauthenticated dashboard on 127.0.0.1 and never expose it publicly"
         ],
-        "notice": "No manager integration exists yet. Neither host nor credentials are returned."
+        "notice": "The dashboard does not connect automatically. A separate read-only Indexer collector exists but live connectivity is not verified. Manager API settings above do not configure the Indexer collector."
     }
