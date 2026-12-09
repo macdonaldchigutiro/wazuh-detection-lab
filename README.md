@@ -56,10 +56,16 @@ The collector uses the **Wazuh Indexer API**, not the manager management API, be
    - `WAZUH_INDEXER_USERNAME`, `WAZUH_INDEXER_PASSWORD`
    - `WAZUH_INDEXER_CA` (absolute path to trusted CA PEM)
    - `WAZUH_INITIAL_SINCE` (optional timezone-aware ISO 8601 for first backfill)
-5. Run from the inner `wazuh-detection-lab` folder:
+5. Run the **read-only connection check first** from the inner `wazuh-detection-lab` folder:
+   ```powershell
+   python -X utf8 tools/wazuh_collector.py --check
+   ```
+   This performs a zero-result Indexer search to verify HTTPS/TLS, authentication and search permissions. It does **not** import alerts or change the SQLite checkpoint. A successful check means the Indexer search is reachable, **not** that a test agent or any detection rule has been validated.
+6. Once the check succeeds, explicitly import alerts:
    ```powershell
    python -X utf8 tools/wazuh_collector.py
    ```
+   Re-run manually to fetch new indexed alerts. Automatic polling remains disabled until a scheduled collector is separately configured, tested and approved.
 
 The CLI saves the last successful observed timestamp in `wazuh_collector_checkpoint`. It replays a 10-minute overlap and uses the existing imported-alert SHA-256 deduplication. An interrupted run leaves the checkpoint unchanged. **Caveats:** the Indexer must support sorting by `timestamp` and sortable `id`; late indexing beyond the overlap can be missed, and a source with more than 10,000 matching hits per run needs bounded backfill tuning. A test-manager connection is needed before claiming real coverage. This collector intentionally does not configure polling schedules or create incidents automatically.
 
