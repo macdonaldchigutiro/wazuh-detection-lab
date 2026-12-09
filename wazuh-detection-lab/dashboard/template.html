@@ -601,6 +601,76 @@ body.soc-mail-mode .content{max-width:1850px}
 @media(max-width:620px){.ops-hero{padding:22px}.ops-section-head{padding:18px 14px 0}.ops-stats{padding:14px;gap:9px}.ops-kpi{padding:13px}.ops-kpi strong{font-size:26px}.ops-grid{padding:0 14px 14px}.ops-panel{padding:14px}.ops-grid-secondary{padding-bottom:16px}}
 body.soc-overview-mode .content>*:not(#soc-overview){display:none!important}
 body.soc-overview-mode .soc-operations{margin:0;min-height:calc(100vh - 140px)}
+
+/* Consistent blue-network workspaces, preserving all existing functionality */
+.soc-workspace-head{background:linear-gradient(90deg,rgba(3,24,49,.96),rgba(4,53,83,.80) 54%,rgba(7,68,102,.20)),url('/assets/soc-network.svg') center/cover no-repeat;border:1px solid #164d73;border-radius:18px;padding:28px 32px;color:#fff;margin-bottom:20px;box-shadow:0 12px 29px #0b365124}
+.soc-workspace-head[hidden]{display:none!important}
+.workspace-eyebrow{color:#86ebff!important;letter-spacing:1.8px;font-size:12px;font-weight:850;margin:0 0 12px}
+.workspace-head-row{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.soc-workspace-head h1{color:white!important;font-size:clamp(28px,3vw,40px);font-weight:850;line-height:1.2;margin:0 0 12px;letter-spacing:-.6px}
+.soc-workspace-head p#soc-workspace-description{color:#edfaff;font-size:15px;margin:0 0 13px;line-height:1.55}
+.workspace-context{display:inline-block;color:#b6f1ff;border:1px solid #70c5e2;background:#0e385b;padding:7px 12px;border-radius:30px;font-size:12px}
+.workspace-head-actions{display:flex;flex-wrap:wrap;gap:9px;justify-content:flex-end}
+.workspace-head-actions button{background:#0b85b4;border:1px solid #51c6e6;border-radius:9px;color:white;font-size:13px;font-weight:750;padding:11px 14px;white-space:nowrap}
+.workspace-head-actions button:hover{background:#07a4cf}
+body.soc-section-mode .content>*{display:none!important}
+body.soc-section-mode .content>#soc-workspace-head{display:block!important}
+body.soc-section-mode.soc-view-detections .content>.pagehead,
+body.soc-section-mode.soc-view-detections .content>.kpis,
+body.soc-section-mode.soc-view-detections .content>#detect-view,
+body.soc-section-mode.soc-view-incidents .content>#evidence-section,
+body.soc-section-mode.soc-view-cases .content>#persistent-cases,
+body.soc-section-mode.soc-view-history .content>#audit-centre,
+body.soc-section-mode.soc-view-rules .content>#frameworks-section,
+body.soc-section-mode.soc-view-reports .content>#saved-report-collection,
+body.soc-section-mode.soc-view-reports .content>#incident-section{display:block!important}
+body.soc-section-mode.soc-view-detections .content>.kpis{display:grid!important}
+body.soc-section-mode.soc-view-detections .content>.pagehead{display:flex!important}
+body.soc-section-mode .content{max-width:1800px}
+body.soc-section-mode .content>.card,
+body.soc-section-mode .content>.columns{margin:0 0 18px}
+body.soc-section-mode .content .card{border-color:#c4ddea;box-shadow:0 6px 22px #082f4710}
+body.soc-section-mode .content .card h2{color:#154466;font-size:21px}
+body.soc-section-mode .content .card .sub{font-size:14px;color:#4e6880;line-height:1.65}
+body.soc-section-mode .content input,
+body.soc-section-mode .content select,
+body.soc-section-mode .content textarea{font-size:14px}
+body.soc-section-mode .content button{font-size:13px}
+body.soc-section-mode .content #audit-centre,
+body.soc-section-mode .content #persistent-cases,
+body.soc-section-mode .content #incident-section{border-top:3px solid #0da8d8}
+body.soc-section-mode .content #frameworks-section{border-top:3px solid #0da8d8}
+body.soc-section-mode.soc-view-detections .pagehead{padding:20px 22px;background:#0a3357;color:white;border:1px solid #1b638d;border-radius:15px;flex-wrap:wrap}
+body.soc-section-mode.soc-view-detections .pagehead h1{color:#fff}
+body.soc-section-mode.soc-view-detections .pagehead p{color:#d6f5ff}
+body.soc-section-mode.soc-view-detections .kpi{border-color:#c4dfef}
+body.soc-section-mode.soc-view-detections .kpi.good{background:#f2faff;border-color:#bde0ef}
+body.soc-section-mode.soc-view-detections .kpi.good strong{color:#0b6b91}
+body.soc-section-mode.soc-view-detections .kpi-icon{background:#e0f6ff;color:#087ca9}
+.ops-source-switch{display:flex;gap:7px;margin-bottom:16px;background:#eaf4fa;padding:5px;border:1px solid #cbdfea;border-radius:11px}
+.ops-source-switch button{flex:1;border:0;background:transparent;color:#25516f;font-size:13px;font-weight:800;border-radius:8px;padding:11px;min-width:0}
+.ops-source-switch button[aria-pressed=true]{background:#0c6596;color:white;box-shadow:0 2px 9px #04375622}
+.ops-live-disconnected{padding:15px 16px;border:1px solid #e9cf9e;border-left:4px solid #d68b25;background:#fff9ee;color:#7c4d19;border-radius:10px;font-size:13px;line-height:1.65}
+.ops-live-disconnected strong{display:block;font-size:16px;margin-bottom:6px}
+.ops-live-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}
+.ops-live-fields>div{background:#f0f7fc;border:1px solid #d8eaf4;border-radius:9px;padding:12px}
+.ops-live-fields b{display:block;color:#153e63;font-size:25px}
+.ops-live-fields small{font-size:12px;color:#617b91}
+.saved-report-collection{border:1px solid #c5ddea;border-top:3px solid #0da8d8;border-radius:16px;padding:22px;background:#fff;margin-bottom:18px;box-shadow:0 6px 22px #082f4710}
+.saved-report-head{display:flex;flex-wrap:wrap;align-items:start;justify-content:space-between;gap:14px;margin-bottom:17px}
+.saved-report-head h2{color:#154466;font-size:22px;margin:0 0 6px}
+.saved-report-head p{color:#5c7489;font-size:13px;margin:0}
+.saved-report-head button{border:1px solid #b5d7e9;border-radius:9px;padding:9px 14px;background:#fff;color:#12547a;font-weight:750}
+.saved-report-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:12px}
+.saved-report-card{padding:15px 16px;border:1px solid #d1e5ef;border-radius:12px;background:#f5faff;overflow-wrap:anywhere}
+.saved-report-card strong{display:block;font-size:16px;color:#183d5e;margin-bottom:6px}
+.saved-report-card p{font-size:13px;color:#4f6980;line-height:1.6;min-height:38px}
+.saved-report-meta{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0;color:#49677d;font-size:12px}
+.saved-report-meta span{background:white;border:1px solid #d9e8f1;border-radius:7px;padding:4px 6px}
+.saved-report-card a{display:inline-block;padding:9px 12px;border-radius:9px;background:#0a81b0;color:white;text-decoration:none;font-weight:750;font-size:13px}
+.saved-report-card a:hover{background:#065a83}
+.saved-report-note{display:block;margin-top:15px;font-size:12px;color:#58748b}
+@media(max-width:840px){.workspace-head-row{align-items:start;flex-direction:column}.workspace-head-actions{justify-content:flex-start}.soc-workspace-head{padding:23px}.ops-source-switch{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -635,10 +705,14 @@ body.soc-overview-mode .soc-operations{margin:0;min-height:calc(100vh - 140px)}
    <section class="ops-panel"><div class="ops-panel-head"><div><h2>Incident priorities</h2><p>Persisted SQLite incidents</p></div><span class="ops-panel-label">Saved cases</span></div><div id="opsPriorities">Loading…</div><div class="ops-panel-foot"><button type="button" data-ops-jump="cases">View incident management ↗</button></div></section>
   </div>
   <div class="ops-grid ops-grid-secondary">
-   <section class="ops-panel"><div class="ops-panel-head"><div><h2>Detection lab performance</h2><p>Labelled synthetic test fixtures — ruleset <strong id="opsRuleVersion">v2</strong></p></div><span class="ops-panel-label">Simulation</span></div><div id="opsDetection">Loading…</div><div class="ops-panel-foot"><button type="button" data-ops-jump="detections">Inspect alert timeline ↗</button></div></section>
+   <section class="ops-panel"><div class="ops-panel-head"><div><h2>Detection performance</h2><p id="opsDetectionDesc">Choose between live monitoring readiness and repeatable lab testing</p></div><span class="ops-panel-label">Data source</span></div><div class="ops-source-switch" role="group" aria-label="Detection data source"><button type="button" id="opsLiveMode" aria-pressed="false">Live Wazuh</button><button type="button" id="opsLabMode" aria-pressed="true">Detection Lab</button></div><div id="opsDetection">Loading…</div><div class="ops-panel-foot"><button type="button" data-ops-jump="detections">Inspect alert timeline ↗</button></div></section>
    <section class="ops-panel"><div class="ops-panel-head"><div><h2>Recent SOC activity</h2><p>Latest saved incident and analyst actions</p></div><span class="ops-panel-label">Local audit</span></div><div id="opsRecent">Loading…</div><div class="ops-panel-foot"><button type="button" data-ops-jump="history">View full activity history ↗</button></div></section>
   </div>
   <p class="ops-disclaimer">This view combines synthetic detection metrics with saved local incident and review records. Figures are not live production security measurements and no automated response actions are performed.</p>
+ </section>
+ <section id="soc-workspace-head" class="soc-workspace-head" hidden aria-labelledby="soc-workspace-title">
+  <p class="workspace-eyebrow" id="soc-workspace-eyebrow">SOC LAB · WORKSPACE</p>
+  <div class="workspace-head-row"><div><h1 id="soc-workspace-title">Investigations</h1><p id="soc-workspace-description">Explore your saved local security investigations.</p><span id="soc-workspace-context" class="workspace-context">Offline local environment</span></div><div class="workspace-head-actions"><button type="button" data-workspace-action="overview">← Overview</button><button type="button" data-workspace-action="cases">Case Management ↗</button></div></div>
  </section>
  <div class="pagehead"><div class="head-title"><span class="title-icon">◎</span><div><h1>Detection Lab <span class="badge">⚗ Simulated Lab</span></h1><p>Wazuh sign-in detections: expected versus actual</p></div></div><div class="seg" id="seg" role="group" aria-label="Ruleset version"></div></div>
  <div class="kpis" id="kpis"></div>
@@ -670,6 +744,7 @@ body.soc-overview-mode .soc-operations{margin:0;min-height:calc(100vh - 140px)}
   <p class="audit-footnote">Audit actor reflects the value recorded at the time of the action (older entries may say “Local analyst”). “Assigned analyst” is a current case field and is not proof of who performed a past action. This is a local demonstration, not a tamper-proof compliance audit.</p>
  </section>
  <section class="card" id="frameworks-section"><h2>Frameworks and detection method</h2><p class="sub">How the simulation maps to security frameworks and Wazuh configuration.</p><div class="steps" id="steps"></div><div class="tech" id="att"></div></section>
+ <section id="saved-report-collection" class="saved-report-collection" aria-labelledby="saved-reports-heading"><div class="saved-report-head"><div><h2 id="saved-reports-heading">Saved incident reports</h2><p>Open the existing local printable reports for your saved cases.</p></div><button type="button" id="savedReportsRefresh">↻ Refresh</button></div><div id="savedReportsList" class="saved-report-list"><p class="view-note">Loading saved case reports…</p></div><small class="saved-report-note">Reports reflect local saved investigations; print or save as PDF using your browser.</small></section>
  <section class="card" id="incident-section"><h2>Incident report: brute force against j.okafor</h2><p class="sub">Case C03; synthetic events. Full narrative in docs/incident-report.md.</p><ul class="story" id="story"></ul></section>
  <section class="soc-mail-page" id="mail-centre" aria-labelledby="mail-title">
    <header class="soc-mail-hero"><p class="mail-eyebrow">SOC LAB · LOCAL ACTIVITY CENTRE</p><h2 id="mail-title">Mail &amp; Notifications</h2><p>Incident updates, reviewed findings and rule changes — in one place.</p><span class="mail-hero-note">Local inbox only · no email service connected</span></header>
