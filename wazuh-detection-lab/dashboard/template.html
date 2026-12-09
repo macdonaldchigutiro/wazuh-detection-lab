@@ -1187,7 +1187,7 @@ function renderMailReader(){
  if(!x){root.innerHTML='<p class="mail-empty">Select a local notification to inspect its event details.</p>';return}
  const linked=x.incident_id?'<span>Linked incident <b>'+esc(x.incident_id)+'</b></span>':'';
  root.innerHTML='<div class="mail-reader-banner"><span class="mail-priority '+(x.priority==='High'?'high':x.priority==='Low'?'low':'')+'">'+esc(x.priority)+' priority</span><strong>'+esc(x.subject)+'</strong></div>'
-  +'<div class="mail-reader-meta"><span>Source<b>'+esc(x.source)+'</b></span><span>Recorded by<b>'+esc(x.actor)+'</b></span><span>Recorded at<b>'+esc(formatAuditTime(x.timestamp))+'</b></span>'+linked+'</div>'
+  +'<div class="mail-reader-meta"><span>Source<b>'+esc(x.source)+'</b></span><span>Recorded by<b>'+esc(x.actor)+'</b></span><span>Recorded at<b>'+formatAuditTime(x.timestamp)+'</b></span>'+linked+'</div>'
   +'<h3>Recorded activity details</h3><div class="mail-reader-detail">'+esc(x.detail)+'</div>'
   +'<div class="mail-reader-actions"><button type="button" id="mailMarkRead">'+(x.is_read?'Mark unread':'Mark read')+'</button><button type="button" id="mailStar">'+(x.is_starred?'★ Remove star':'☆ Star notification')+'</button>'
   +(x.incident_id?'<button type="button" class="primary" id="mailOpenIncident">View linked incident details</button>':'')+'</div>'
