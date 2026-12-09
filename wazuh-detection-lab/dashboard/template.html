@@ -547,6 +547,60 @@ body.soc-mail-mode .content{max-width:1850px}
 .mail-rule-values del{color:#73889a}
 .mail-rule-values strong{background:#dcf1fc;color:#09658c;border:1px solid #afdef3;padding:5px 12px;border-radius:7px}
 @media(max-width:750px){.mail-quick-overview{grid-template-columns:1fr}.mail-overview-latest{border-left:0;border-top:1px solid #dae9f3;padding-left:0;padding-top:12px}.mail-rule-change{align-items:flex-start;flex-direction:column}}
+
+/* Dedicated blue-network SOC Operations Overview */
+.soc-operations{background:#eef6fb;border:1px solid #bed9eb;border-radius:20px;overflow:hidden;box-shadow:0 12px 34px #0c345017;margin-bottom:24px;color:#173751}
+.ops-hero{min-height:245px;display:flex;align-items:end;justify-content:space-between;gap:20px;padding:30px 34px;background:linear-gradient(90deg,#051b35f2,#063c64b3 58%,#064c6d3b),url('/assets/soc-network.svg') center/cover no-repeat;color:white}
+.ops-hero-copy{max-width:820px}.ops-eyebrow{color:#89efff;font-size:12px;letter-spacing:2px;font-weight:850;margin:0 0 11px}
+.ops-hero h1{font-size:clamp(29px,3.3vw,43px);font-weight:850;line-height:1.15;color:#fff;margin:0 0 14px;letter-spacing:-.9px;text-shadow:0 3px 11px #03152bb0}
+.ops-hero-copy>p:not(.ops-eyebrow){font-size:15px;line-height:1.5;color:#e6f9ff;margin-bottom:17px}
+.ops-simulation-label{display:inline-block;border:1px solid #6ed6eb;background:#0b3b5dce;color:#e3faff;border-radius:25px;font-size:12px;padding:8px 13px}
+.ops-hero-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;align-self:center}
+.ops-hero-actions button{border:1px solid #82cfe6;background:#0a4d75cb;color:#fff;font-size:13px;font-weight:750;border-radius:9px;padding:12px 16px;cursor:pointer}
+.ops-hero-actions button:first-child{background:#05a4d2;border-color:#05a4d2}
+.ops-hero-actions button:hover{filter:brightness(1.15)}
+.ops-section-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:23px 23px 0}
+.ops-section-head h2,.ops-panel h2{font-size:19px;font-weight:800;color:#143957;margin:0 0 5px}
+.ops-section-head p,.ops-panel-head p{font-size:13px;color:#537088;margin:0;line-height:1.5}
+.ops-refresh{border:1px solid #afcfe2;background:white;border-radius:9px;padding:10px 13px;color:#105376;font-weight:750;cursor:pointer}
+.ops-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;padding:18px 23px 22px}
+.ops-kpi{background:white;border:1px solid #cee2ef;border-radius:14px;padding:19px 18px;min-width:0;box-shadow:0 4px 15px #063b570a}
+.ops-kpi-top{display:flex;justify-content:space-between;align-items:center;gap:7px}.ops-kpi-symbol{display:grid;place-items:center;background:#e3f6ff;color:#007aaa;border-radius:9px;width:34px;height:34px;font-size:19px}
+.ops-kpi strong{display:block;color:#0c3454;font-size:34px;font-weight:850;line-height:1.15;margin-top:7px;font-variant-numeric:tabular-nums}
+.ops-kpi span.ops-kpi-label{display:block;font-size:13px;color:#4c6880;font-weight:650;margin-top:7px}
+.ops-kpi-note{font-size:11px;color:#71869a;display:block;margin-top:7px;line-height:1.4}
+.ops-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:0 23px 18px}
+.ops-grid-secondary{padding-bottom:23px}
+.ops-panel{background:white;border:1px solid #cfe3ee;border-radius:15px;padding:21px;min-width:0;box-shadow:0 6px 17px #133c5510}
+.ops-panel-head{display:flex;align-items:start;justify-content:space-between;gap:8px;margin-bottom:19px}
+.ops-panel-label{font-size:11px;font-weight:800;border-radius:25px;color:#0c688b;background:#e5f5fc;border:1px solid #cae5f2;padding:5px 9px;white-space:nowrap}
+.ops-progress-line{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#26475f;font-size:13px;font-weight:650;margin-bottom:9px}
+.ops-progress-line strong{color:#123957;font-variant-numeric:tabular-nums}
+.ops-meter{background:#e3edf3;border-radius:25px;overflow:hidden;height:12px;display:flex;margin-bottom:16px}
+.ops-meter-fill{height:100%;background:linear-gradient(90deg,#007aa9,#24c7e9);border-radius:25px}
+.ops-pairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:9px}
+.ops-pair{background:#f1f8fd;border-radius:10px;padding:13px 14px;border:1px solid #dfeef5}
+.ops-pair strong{font-size:24px;color:#144467;display:block;font-variant-numeric:tabular-nums}
+.ops-pair span{font-size:12px;color:#56718a;display:block;margin-top:4px}
+.ops-priority-row{display:grid;grid-template-columns:65px 1fr 34px;gap:12px;align-items:center;margin:13px 0;font-size:13px;color:#24465d}
+.ops-priority-track{background:#e8f0f5;height:13px;border-radius:12px;overflow:hidden}
+.ops-priority-bar{height:100%;border-radius:12px;background:#3989c0}
+.ops-priority-bar.p1{background:#cf4257}.ops-priority-bar.p2{background:#e59b42}.ops-priority-bar.p3{background:#1d9bc4}.ops-priority-bar.p4{background:#7999b4}
+.ops-priority-row strong{text-align:right;font-variant-numeric:tabular-nums}
+.ops-activity-row{display:flex;align-items:flex-start;gap:11px;border-bottom:1px solid #e4edf4;padding:12px 0}
+.ops-activity-row:last-child{border-bottom:0}
+.ops-activity-icon{width:27px;height:27px;flex-shrink:0;border-radius:8px;display:grid;place-items:center;background:#e9f6fc;color:#087ca8}
+.ops-activity-row strong{display:block;color:#123f61;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.ops-activity-row span{display:block;color:#5b7790;font-size:12px;margin-top:4px;line-height:1.4}
+.ops-panel-foot{border-top:1px solid #e6edf3;margin-top:17px;padding-top:14px}
+.ops-panel-foot button{border:0;background:none;padding:3px 0;color:#0476a9;font-size:13px;font-weight:800;cursor:pointer}
+.ops-panel-foot button:hover{text-decoration:underline}
+.ops-disclaimer{padding:0 23px 22px;margin:0;color:#5d778f;font-size:12px;line-height:1.7}
+.ops-error{padding:17px;border:1px solid #e6adb2;background:#fff1f1;border-radius:10px;color:#923044;font-size:13px}
+@media(max-width:1100px){.ops-hero{align-items:start;flex-direction:column}.ops-hero-actions{align-self:flex-start}.ops-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ops-grid{grid-template-columns:1fr}}
+@media(max-width:620px){.ops-hero{padding:22px}.ops-section-head{padding:18px 14px 0}.ops-stats{padding:14px;gap:9px}.ops-kpi{padding:13px}.ops-kpi strong{font-size:26px}.ops-grid{padding:0 14px 14px}.ops-panel{padding:14px}.ops-grid-secondary{padding-bottom:16px}}
+body.soc-overview-mode .content>*:not(#soc-overview){display:none!important}
+body.soc-overview-mode .soc-operations{margin:0;min-height:calc(100vh - 140px)}
 </style>
 </head>
 <body>
@@ -569,6 +623,23 @@ body.soc-mail-mode .content{max-width:1850px}
 <div class="main">
  <div class="topbar"><label class="topsearch"><span>⌕</span><input id="globalSearch" placeholder="Search detections, cases, rules or ATT&CK" aria-label="Search test cases"><span class="key">Ctrl + K</span></label><div class="topicons"><details class="info-wrap"><summary class="info-button" aria-label="About this detection lab" title="About this detection lab">ⓘ</summary><div class="info-panel"><strong>About this SOC lab</strong><p><b>Simulated detections:</b> the alerts are generated by a Python emulator, not a live Wazuh manager.</p><p><b>Timeline:</b> thin ticks represent sign-in events; diamonds represent higher-severity alerts.</p><p><b>Rule versions:</b> compare v1 baseline against v2 tuned.</p></div></details></div></div>
  <main class="content">
+ <section class="soc-operations" id="soc-overview" aria-labelledby="soc-overview-title">
+  <header class="ops-hero">
+    <div class="ops-hero-copy"><p class="ops-eyebrow">WAZUH SOC LAB · OPERATIONS OVERVIEW</p><h1 id="soc-overview-title">Security Operations Centre</h1><p>Detection performance, analyst workload and incident response — all in one place.</p><span class="ops-simulation-label">Offline synthetic lab · Not connected to a live Wazuh manager</span></div>
+    <div class="ops-hero-actions"><button type="button" data-ops-jump="detections">Explore detections ↗</button><button type="button" data-ops-jump="cases">Manage incidents ↗</button></div>
+  </header>
+  <div class="ops-section-head"><div><h2>Operations snapshot</h2><p>Saved incident records and current offline analyst findings</p></div><button type="button" class="ops-refresh" id="opsRefresh">↻ Refresh status</button></div>
+  <div class="ops-stats" id="opsStats" aria-live="polite"><div class="ops-kpi">Loading operations data…</div></div>
+  <div class="ops-grid">
+   <section class="ops-panel"><div class="ops-panel-head"><div><h2>Analyst workload</h2><p>Current offline detection findings</p></div><span class="ops-panel-label">Review queue</span></div><div id="opsWorkload">Loading…</div><div class="ops-panel-foot"><button type="button" data-ops-jump="cases">Open analyst queue ↗</button></div></section>
+   <section class="ops-panel"><div class="ops-panel-head"><div><h2>Incident priorities</h2><p>Persisted SQLite incidents</p></div><span class="ops-panel-label">Saved cases</span></div><div id="opsPriorities">Loading…</div><div class="ops-panel-foot"><button type="button" data-ops-jump="cases">View incident management ↗</button></div></section>
+  </div>
+  <div class="ops-grid ops-grid-secondary">
+   <section class="ops-panel"><div class="ops-panel-head"><div><h2>Detection lab performance</h2><p>Labelled synthetic test fixtures — ruleset <strong id="opsRuleVersion">v2</strong></p></div><span class="ops-panel-label">Simulation</span></div><div id="opsDetection">Loading…</div><div class="ops-panel-foot"><button type="button" data-ops-jump="detections">Inspect alert timeline ↗</button></div></section>
+   <section class="ops-panel"><div class="ops-panel-head"><div><h2>Recent SOC activity</h2><p>Latest saved incident and analyst actions</p></div><span class="ops-panel-label">Local audit</span></div><div id="opsRecent">Loading…</div><div class="ops-panel-foot"><button type="button" data-ops-jump="history">View full activity history ↗</button></div></section>
+  </div>
+  <p class="ops-disclaimer">This view combines synthetic detection metrics with saved local incident and review records. Figures are not live production security measurements and no automated response actions are performed.</p>
+ </section>
  <div class="pagehead"><div class="head-title"><span class="title-icon">◎</span><div><h1>Detection Lab <span class="badge">⚗ Simulated Lab</span></h1><p>Wazuh sign-in detections: expected versus actual</p></div></div><div class="seg" id="seg" role="group" aria-label="Ruleset version"></div></div>
  <div class="kpis" id="kpis"></div>
  <div class="columns" id="detect-view">
@@ -1283,22 +1354,65 @@ document.querySelectorAll('[data-mail-filter]').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('[data-mail-filter]').forEach(button=>button.classList.toggle('selected',button===b));
  renderMailItems();
 });
+// Operations Overview — real local case/review activity + clearly labelled synthetic lab scores.
+async function loadSocOverview(){
+ const stats=$('#opsStats'),work=$('#opsWorkload'),priority=$('#opsPriorities'),recent=$('#opsRecent'),detections=$('#opsDetection');
+ if(!stats)return;
+ const m=V().metrics,casesAndWork=await Promise.allSettled([incidentRequest('/api/cases'),incidentRequest('/api/analyst-workflow'),incidentRequest('/api/notifications')]);
+ const [casesRes,reviewRes,activityRes]=casesAndWork;
+ const cases=casesRes.status==='fulfilled'?(casesRes.value.cases||[]):null;
+ const review=reviewRes.status==='fulfilled'?reviewRes.value.summary:null;
+ const events=activityRes.status==='fulfilled'?(activityRes.value.items||[]):null;
+ const open=cases?.filter(c=>!['Closed','Resolved'].includes(c.status)).length;
+ const kpis=[
+  [open===undefined?'—':open,'Active local incidents','▣','Excludes resolved and closed'],
+  [review?review.pending:'—','Pending analyst reviews','◷','Current offline findings only'],
+  [review?review.total_manual_escalations:'—','Manual escalations','↗','Recorded offline workflow'],
+  [m.detected+'/'+m.malicious,'Synthetic attacks detected','◎','Selected '+ver+' labelled test cases']
+ ];
+ stats.innerHTML=kpis.map(([value,label,symbol,note])=>'<div class="ops-kpi"><div class="ops-kpi-top"><span class="ops-kpi-label">'+esc(label)+'</span><span class="ops-kpi-symbol" aria-hidden="true">'+symbol+'</span></div><strong>'+esc(value)+'</strong><small class="ops-kpi-note">'+esc(note)+'</small></div>').join('');
+ if(review){
+  const percentage=Math.max(0,Math.min(100,review.review_coverage_percent??0));
+  work.innerHTML='<div class="ops-progress-line"><span>Review coverage</span><strong>'+(review.review_coverage_percent===null?'—':review.review_coverage_percent+'%')+'</strong></div>'
+   +'<div class="ops-meter" role="progressbar" aria-label="Analyst review coverage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+percentage+'"><div class="ops-meter-fill" style="width:'+percentage+'%"></div></div>'
+   +'<div class="ops-pairs"><div class="ops-pair"><strong>'+review.active_findings+'</strong><span>Current findings</span></div><div class="ops-pair"><strong>'+review.reviewed+'</strong><span>Reviewed</span></div><div class="ops-pair"><strong>'+review.pending+'</strong><span>Pending review</span></div><div class="ops-pair"><strong>'+review.total_manual_escalations+'</strong><span>Escalated manually</span></div></div>';
+ }else work.innerHTML='<p class="ops-error">The local analyst workflow API is not available.</p>';
+ if(cases){
+  const levels=['P1','P2','P3','P4'],counts=levels.map(p=>cases.filter(c=>c.priority===p).length),max=Math.max(1,...counts);
+  priority.innerHTML='<div class="ops-pairs"><div class="ops-pair"><strong>'+cases.length+'</strong><span>Total persisted incidents</span></div><div class="ops-pair"><strong>'+open+'</strong><span>Active incidents</span></div></div>'
+   +levels.map((p,i)=>'<div class="ops-priority-row"><span>'+p+'</span><div class="ops-priority-track"><div class="ops-priority-bar '+p.toLowerCase()+'" style="width:'+(counts[i]/max*100)+'%"></div></div><strong>'+counts[i]+'</strong></div>').join('');
+ }else priority.innerHTML='<p class="ops-error">Saved incident data is unavailable. Check your local case server.</p>';
+ $('#opsRuleVersion').textContent=ver;
+ const pct=m.total?Math.round(100*m.passed/m.total):0;
+ detections.innerHTML='<div class="ops-progress-line"><span>Labelled fixture pass rate</span><strong>'+m.passed+' / '+m.total+'</strong></div><div class="ops-meter" role="progressbar" aria-label="Synthetic fixture pass rate" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><div class="ops-meter-fill" style="width:'+pct+'%"></div></div>'
+  +'<div class="ops-pairs"><div class="ops-pair"><strong>'+m.detected+'/'+m.malicious+'</strong><span>Malicious cases detected</span></div><div class="ops-pair"><strong>'+m.false_positives+'</strong><span>Fixture false positives</span></div><div class="ops-pair"><strong>'+esc(dur(m.mttd))+'</strong><span>Mean detection delay</span></div><div class="ops-pair"><strong>'+m.total+'</strong><span>Labelled test cases</span></div></div>';
+ if(events){
+  recent.innerHTML=events.length?events.slice(0,5).map(x=>
+    '<div class="ops-activity-row"><span class="ops-activity-icon" aria-hidden="true">'+mailCategoryIcon(x.category)+'</span><div><strong>'+esc(x.subject)+'</strong><span>'+formatAuditTime(x.timestamp)+' · '+esc(x.actor)+'</span></div></div>').join('')
+    :'<p class="view-note">No local activity recorded yet.</p>';
+ }else recent.innerHTML='<p class="ops-error">Recent audit records unavailable.</p>';
+}
+$('#opsRefresh').onclick=loadSocOverview;
+document.querySelectorAll('[data-ops-jump]').forEach(b=>b.onclick=()=>navigateSocView(b.dataset.opsJump));
 function pick(id,eventId){sel=id;remember('case',sel);selectedEventId=eventId||null;render();if(eventId)document.querySelector('#evidence-section').scrollIntoView({behavior:'smooth',block:'start'})}
-function render(){seg();kpis();lanes();detail();loadTriage();feed();frameworks();renderEvidence();loadPersistentCase()}
+function render(){seg();kpis();lanes();detail();loadTriage();feed();frameworks();renderEvidence();loadPersistentCase();if(document.body.classList.contains('soc-overview-mode'))loadSocOverview()}
 $('#caseSearch').addEventListener('input',e=>{caseQuery=e.target.value;lanes()});$('#globalSearch').addEventListener('input',e=>{caseQuery=e.target.value;$('#caseSearch').value=caseQuery;lanes()});$('#caseFilter').addEventListener('change',e=>{caseFilter=e.target.value;lanes()});$('#sevFilter').addEventListener('change',e=>{severityFilter=e.target.value;lanes()});document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#globalSearch').focus()}});
 const scrollToTarget={overview:'#kpis',detections:'#detect-view',incidents:'#evidence-section',cases:'#persistent-cases',history:'#audit-centre',rules:'#frameworks-section',reports:'#incident-section',mail:'#mail-centre',settings:'footer'};
 function navigateSocView(view){
- const mailMode=view==='mail';
+ const mailMode=view==='mail',overviewMode=view==='overview';
  document.body.classList.toggle('soc-mail-mode',mailMode);
+ document.body.classList.toggle('soc-overview-mode',overviewMode);
  document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n.dataset.view===view));
  const selectedNav=document.querySelector('.nav button[data-view="'+view+'"]');
  if(selectedNav)selectedNav.scrollIntoView({behavior:'instant',block:'nearest',inline:'nearest'});
  if(mailMode){loadMailCentre();window.scrollTo({top:0,behavior:'instant'});return}
+ if(overviewMode){loadSocOverview();window.scrollTo({top:0,behavior:'instant'});return}
  const target=document.querySelector(scrollToTarget[view])||$('#persistent-cases');
  if(target)target.scrollIntoView({behavior:'smooth',block:'start'});
 }
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>navigateSocView(b.dataset.view)));
 if(location.hash==='#mail-centre')navigateSocView('mail');
+else if(location.hash==='#soc-overview')navigateSocView('overview');
 if(D&&D.versions){render();story();initAudit();loadMailCentre()}else document.querySelector('.content').insertAdjacentHTML('afterbegin','<p class="gap">No simulation data embedded. Run python tools/lab.py to generate dashboard/index.html.</p>');
 </script>
 </body>
