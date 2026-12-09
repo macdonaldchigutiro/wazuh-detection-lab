@@ -18,7 +18,7 @@ MAX_BYTES = 1048576
 MAX_ALERTS = 250
 MAX_RECORD_BYTES = 32768
 MAX_TEXT = 1000
-MODES = {"file-import", "sample"}
+MODES = {"file-import", "sample", "manager-readonly"}
 
 SAMPLE_ALERTS = [
     {
