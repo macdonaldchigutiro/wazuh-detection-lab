@@ -62,6 +62,24 @@ class CaseServerTest(unittest.TestCase):
         with urlopen(req, timeout=5) as response:
             return json.load(response)
 
+    def test_soc_workspace_navigation_and_offline_reporting_contract(self):
+        template = (MODULE_PATH.parent.parent / "dashboard" / "template.html").read_text(encoding="utf-8")
+        for marker in (
+            'id="soc-overview"', 'id="soc-workspace-head"', 'id="detect-view"',
+            'id="evidence-section"', 'id="persistent-cases"', 'id="audit-centre"',
+            'id="frameworks-section"', 'id="saved-report-collection"',
+            'id="incident-section"', 'id="soc-about"', 'id="mail-centre"',
+            'id="opsLiveMode"', 'id="opsLabMode"', 'id="savedReportsList"',
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, template)
+        self.assertIn("const workspacePages=", template)
+        self.assertIn("function navigateSocView(view)", template)
+        self.assertIn("function renderOpsDetection()", template)
+        self.assertIn("function loadSavedReports()", template)
+        self.assertIn("Live Wazuh · Not connected", template)
+        self.assertIn("No real alert counts or response metrics are available.", template)
+
     def test_connections_close_after_transaction(self):
         # On Windows, an open SQLite connection prevents TemporaryDirectory cleanup.
         with mod.connect() as db:
