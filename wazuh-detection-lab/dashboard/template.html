@@ -1223,6 +1223,8 @@ function navigateSocView(view){
  const mailMode=view==='mail';
  document.body.classList.toggle('soc-mail-mode',mailMode);
  document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n.dataset.view===view));
+ const selectedNav=document.querySelector('.nav button[data-view="'+view+'"]');
+ if(selectedNav)selectedNav.scrollIntoView({behavior:'instant',block:'nearest',inline:'nearest'});
  if(mailMode){loadMailCentre();window.scrollTo({top:0,behavior:'instant'});return}
  const target=document.querySelector(scrollToTarget[view])||$('#persistent-cases');
  if(target)target.scrollIntoView({behavior:'smooth',block:'start'});
