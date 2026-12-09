@@ -4,6 +4,21 @@ An **offline-first, Windows-friendly SOC portfolio application** with a separate
 
 ![Two-laptop Wazuh SOC architecture](docs/architecture.svg)
 
+## Run on macOS, Linux or Windows
+
+The **same local SOC application** now has a standard-library Python launcher at the repository root:
+
+```bash
+python3 start_soc.py --check
+python3 start_soc.py
+```
+
+On Windows you can use `python` rather than `python3`. The `--check` option validates Python and project files **without starting services or connecting to Wazuh**. The regular command regenerates the synthetic dashboard and launches the SQLite case server at `http://127.0.0.1:8765/dashboard`; stop with Ctrl+C. Use `--no-browser` to open the browser yourself. Python **3.10+** is required; 3.13 is our tested Windows baseline.
+
+The existing `start-soc.ps1` remains available for the more extensive Windows-specific startup checks and lifecycle management. The portable launcher intentionally does **not** install Wazuh, enable remote access, start the collector, or transfer the local SQLite database between computers. For a move to another laptop, make an encrypted backup using `tools/backup_soc.py` and verify it before restoration. Keep the SOC web server on localhost because it has no authentication.
+
+A MacBook can run the **custom SOC app natively on macOS**, but the full **Wazuh Manager + Indexer + Wazuh Dashboard** should run in a compatible Linux VM or on a Linux server. The two components have different operating-system requirements.
+
 ## Start on Windows
 
 Prerequisites: Python 3.13, PowerShell, a trusted local machine. Run from **this repository root**:
