@@ -11,7 +11,9 @@ separate CLI: launching the dashboard never connects to a remote server.
 from __future__ import annotations
 
 import argparse
-import os
+import json
+import socket
+import time
 from pathlib import Path
 import subprocess
 import sys
@@ -49,27 +51,52 @@ def build_dashboard():
         raise RuntimeError("Dashboard was not generated")
 
 
+def assert_port_available():
+    """Fail rather than attaching to or terminating an unrelated process."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        try:
+            probe.bind(("127.0.0.1", 8765))
+        except OSError as exc:
+            raise RuntimeError(
+                "Port 8765 is already in use. Stop the existing SOC server "
+                "or other listener before launching a new instance."
+            ) from exc
+
+
+def wait_for_health(process, *, timeout=15):
+    """Wait for the local case server, never reporting an unrelated process ready."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError(
+                f"SOC server exited before readiness (code {process.returncode})")
+        try:
+            with urllib.request.urlopen(
+                "http://127.0.0.1:8765/api/health", timeout=1
+            ) as response:
+                data = json.load(response)
+                if response.status == 200 and data.get("status") == "ok":
+                    return
+        except (OSError, ValueError, TimeoutError):
+            pass
+        time.sleep(0.2)
+    raise RuntimeError("SOC server did not become healthy within 15 seconds")
+
+
 def run_server(*, open_browser=True):
-    # case_server.py itself binds exclusively to 127.0.0.1. Do not proxy it
-    # publicly: the local incident API intentionally has no login system.
+    # Local-only, unauthenticated lab: never expose this endpoint externally.
+    assert_port_available()
     process = subprocess.Popen([sys.executable, "-X", "utf8",
                                 str(TOOLS / "case_server.py")], cwd=APP)
     try:
-        # Avoid a false 'ready' message: the server is a blocking foreground job.
-        print("Local SOC server starting at " + URL, flush=True)
+        print("Checking local SOC server health...", flush=True)
+        wait_for_health(process)
+        print("SOC SYSTEM READY: " + URL, flush=True)
         print("Press Ctrl+C to stop. Remote Wazuh collection is disabled.", flush=True)
         if open_browser:
-            # Opening a browser does not imply the service is fully ready;
-            # the server normally starts promptly on a local development machine.
             webbrowser.open(URL)
         return process.wait()
     except KeyboardInterrupt:
-        process.terminate()
-        try:
-            process.wait(timeout=8)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
         return 0
     finally:
         if process.poll() is None:
